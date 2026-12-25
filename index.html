@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ChessMaster AI — Play Chess vs Bots</title>
+    <title>ChessMaster AI — Play Bots & Online Multiplayer</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
@@ -135,13 +135,23 @@
         .thinking-dot { animation: pulse-dot 1.2s infinite ease-in-out; }
         .thinking-dot:nth-child(2) { animation-delay: 0.2s; }
         .thinking-dot:nth-child(3) { animation-delay: 0.4s; }
+
+        .clock-active {
+            background-color: #f3f4f6 !important;
+            color: #161512 !important;
+            box-shadow: 0 0 12px rgba(255,255,255,0.2);
+        }
+        .clock-low {
+            background-color: #dc2626 !important;
+            color: #fff !important;
+        }
     </style>
 </head>
 <body class="min-h-screen flex flex-col bg-[#161512] text-gray-100">
 
     <!-- Top Navigation Bar -->
     <header class="w-full bg-[#21201d] border-b border-[#312e2b] px-4 py-3 sticky top-0 z-30">
-        <div class="max-w-7xl mx-auto flex items-center justify-between gap-4">
+        <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
             <div class="flex items-center gap-2.5">
                 <div class="w-9 h-9 rounded-lg bg-[#769656] flex items-center justify-center shadow-lg">
                     <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="currentColor">
@@ -149,14 +159,17 @@
                     </svg>
                 </div>
                 <div>
-                    <h1 class="text-lg font-extrabold tracking-tight leading-none text-white">ChessMaster <span class="text-[#81b64c]">AI</span></h1>
-                    <p class="text-[11px] text-gray-400 font-medium">Play vs Bots Arena</p>
+                    <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-none text-white">ChessMaster <span class="text-[#81b64c]">AI</span></h1>
+                    <div class="flex items-center gap-1.5 mt-0.5">
+                        <span id="connDot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+                        <span id="connText" class="text-[10px] text-gray-400 font-medium">Connecting...</span>
+                    </div>
                 </div>
             </div>
 
             <div class="flex items-center gap-2 sm:gap-3">
                 <!-- Board Theme Toggle -->
-                <div class="flex items-center bg-[#2c2b29] rounded-lg p-1 border border-[#3d3a35]">
+                <div class="hidden sm:flex items-center bg-[#2c2b29] rounded-lg p-1 border border-[#3d3a35]">
                     <button onclick="setTheme('green')" title="Classic Green" class="theme-btn px-2 py-1 rounded text-xs font-semibold transition bg-[#769656] text-white" data-theme="green">Green</button>
                     <button onclick="setTheme('wood')" title="Wood" class="theme-btn px-2 py-1 rounded text-xs font-semibold transition text-gray-300 hover:text-white" data-theme="wood">Wood</button>
                     <button onclick="setTheme('slate')" title="Slate" class="theme-btn px-2 py-1 rounded text-xs font-semibold transition text-gray-300 hover:text-white" data-theme="slate">Slate</button>
@@ -173,28 +186,52 @@
                     </svg>
                 </button>
 
-                <!-- Bot Picker / New Game Shortcut -->
-                <button onclick="openBotModal()" class="px-3 py-1.5 rounded-lg bg-[#81b64c] hover:bg-[#73a443] text-white text-xs sm:text-sm font-bold shadow transition">
-                    Switch Bot
+                <!-- Lobby / Mode Button -->
+                <button onclick="openLobbyModal()" class="px-3 py-1.5 rounded-lg bg-[#81b64c] hover:bg-[#73a443] text-white text-xs sm:text-sm font-bold shadow transition">
+                    Play / Lobby
                 </button>
             </div>
         </div>
     </header>
 
     <!-- Main Workspace -->
-    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 flex flex-col lg:flex-row gap-5 items-start justify-center">
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-5 flex flex-col lg:flex-row gap-5 items-start justify-center">
 
         <!-- Left / Center: Evaluation Bar + Players + Chess Board -->
         <div class="w-full lg:flex-1 max-w-[660px] mx-auto flex flex-col gap-2">
 
-            <!-- Top Player Bar (Bot by default when playing White) -->
+            <!-- Online Room Banner (Only visible when in an online room) -->
+            <div id="onlineRoomBanner" class="hidden items-center justify-between bg-[#21201d] rounded-lg px-3 py-2 border border-[#3d3a35] text-xs">
+                <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded bg-[#81b64c]/20 text-[#81b64c] font-bold uppercase tracking-wider text-[10px]">Online</span>
+                    <span class="text-gray-400">Room:</span>
+                    <span id="activeRoomCode" class="font-mono font-extrabold text-white tracking-widest bg-[#2c2b29] px-2 py-0.5 rounded">------</span>
+                    <button onclick="copyRoomCode()" class="text-[#81b64c] hover:underline font-semibold">Copy</button>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span id="onlineWaitBadge" class="hidden text-amber-400 font-semibold animate-pulse">Waiting for opponent...</span>
+                    <button onclick="leaveOnlineRoom()" class="text-red-400 hover:text-red-300 font-semibold">Leave</button>
+                </div>
+            </div>
+
+            <!-- Draw Offer Banner -->
+            <div id="drawOfferBanner" class="hidden items-center justify-between bg-amber-900/40 border border-amber-600/60 rounded-lg px-3 py-2 text-xs">
+                <span class="font-semibold text-amber-200">🤝 Your opponent offered a draw.</span>
+                <div class="flex items-center gap-2">
+                    <button onclick="respondDrawOffer(true)" class="px-2.5 py-1 rounded bg-[#81b64c] hover:bg-[#73a443] text-white font-bold">Accept</button>
+                    <button onclick="respondDrawOffer(false)" class="px-2.5 py-1 rounded bg-[#2c2b29] hover:bg-[#383632] text-gray-200 font-bold border border-[#3d3a35]">Decline</button>
+                </div>
+            </div>
+
+            <!-- Top Player Bar -->
             <div id="topPlayerBar" class="flex items-center justify-between bg-[#21201d] rounded-lg px-3 py-2 border border-[#312e2b]">
                 <div class="flex items-center gap-3 min-w-0">
-                    <div id="topAvatar" class="w-9 h-9 rounded-lg flex items-center justify-center text-xl bg-[#2c2b29] border border-[#3d3a35] flex-shrink-0">🤖</div>
+                    <div id="topAvatar" class="w-9 h-9 rounded-lg flex items-center justify-center text-xl bg-[#2c2b29] border border-[#3d3a35] flex-shrink-0">🤡</div>
                     <div class="min-w-0">
                         <div class="flex items-center gap-2">
                             <span id="topName" class="font-bold text-sm text-white truncate">Rookie Randy</span>
                             <span id="topRating" class="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-[#312e2b] text-gray-300">400</span>
+                            <span id="topPresenceDot" class="hidden w-2 h-2 rounded-full bg-emerald-400" title="Online"></span>
                         </div>
                         <div class="flex items-center gap-2 h-4">
                             <div id="topCaptured" class="flex items-center -space-x-1 text-xs"></div>
@@ -202,13 +239,16 @@
                         </div>
                     </div>
                 </div>
-                <div id="topStatus" class="hidden items-center gap-1.5 text-xs font-semibold text-[#81b64c] bg-[#2c2b29] px-2.5 py-1 rounded-full border border-[#3d3a35]">
-                    <span>Thinking</span>
-                    <span class="flex gap-0.5">
-                        <span class="w-1.5 h-1.5 rounded-full bg-[#81b64c] thinking-dot"></span>
-                        <span class="w-1.5 h-1.5 rounded-full bg-[#81b64c] thinking-dot"></span>
-                        <span class="w-1.5 h-1.5 rounded-full bg-[#81b64c] thinking-dot"></span>
-                    </span>
+                <div class="flex items-center gap-2">
+                    <div id="topStatus" class="hidden items-center gap-1.5 text-xs font-semibold text-[#81b64c] bg-[#2c2b29] px-2.5 py-1 rounded-full border border-[#3d3a35]">
+                        <span>Thinking</span>
+                        <span class="flex gap-0.5">
+                            <span class="w-1.5 h-1.5 rounded-full bg-[#81b64c] thinking-dot"></span>
+                            <span class="w-1.5 h-1.5 rounded-full bg-[#81b64c] thinking-dot"></span>
+                            <span class="w-1.5 h-1.5 rounded-full bg-[#81b64c] thinking-dot"></span>
+                        </span>
+                    </div>
+                    <div id="topClock" class="hidden font-mono font-extrabold text-sm sm:text-base px-2.5 py-1 rounded bg-[#2c2b29] text-gray-300 border border-[#3d3a35]">--:--</div>
                 </div>
             </div>
 
@@ -226,7 +266,7 @@
                 </div>
             </div>
 
-            <!-- Bottom Player Bar (Human by default) -->
+            <!-- Bottom Player Bar -->
             <div id="bottomPlayerBar" class="flex items-center justify-between bg-[#21201d] rounded-lg px-3 py-2 border border-[#312e2b]">
                 <div class="flex items-center gap-3 min-w-0">
                     <div id="bottomAvatar" class="w-9 h-9 rounded-lg flex items-center justify-center text-xl bg-[#2c2b29] border border-[#3d3a35] flex-shrink-0">🧑</div>
@@ -241,17 +281,20 @@
                         </div>
                     </div>
                 </div>
-                <div id="turnBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-[#2c2b29] text-gray-200 border border-[#3d3a35]">
-                    Your Turn
+                <div class="flex items-center gap-2">
+                    <div id="turnBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-[#2c2b29] text-gray-200 border border-[#3d3a35]">
+                        Your Turn
+                    </div>
+                    <div id="bottomClock" class="hidden font-mono font-extrabold text-sm sm:text-base px-2.5 py-1 rounded bg-[#2c2b29] text-gray-300 border border-[#3d3a35]">--:--</div>
                 </div>
             </div>
         </div>
 
-        <!-- Right Sidebar: Dashboard, Bot Status, Moves & Controls -->
-        <aside class="w-full lg:w-[360px] flex flex-col gap-3 flex-shrink-0">
+        <!-- Right Sidebar: Opponent Info, Moves/Chat Tabs & Controls -->
+        <aside class="w-full lg:w-[370px] flex flex-col gap-3 flex-shrink-0">
 
-            <!-- Selected Bot Info Card -->
-            <div class="bg-[#21201d] rounded-xl border border-[#312e2b] p-4 shadow-lg">
+            <!-- Selected Bot Info Card (Bots Mode) -->
+            <div id="botInfoCard" class="bg-[#21201d] rounded-xl border border-[#312e2b] p-4 shadow-lg">
                 <div class="flex items-start justify-between gap-3">
                     <div class="flex items-center gap-3">
                         <div id="cardBotAvatar" class="w-12 h-12 rounded-xl bg-[#2c2b29] border border-[#3d3a35] flex items-center justify-center text-2xl shadow-inner">🤡</div>
@@ -264,39 +307,58 @@
                         </div>
                     </div>
                 </div>
-                <!-- Dynamic Bot Chat Bubble -->
                 <div class="mt-3 bg-[#2c2b29] rounded-lg px-3 py-2 border border-[#3d3a35] text-xs text-gray-300 italic flex items-center gap-2">
                     <span class="text-[#81b64c] font-bold not-italic">"</span>
-                    <span id="botMessage">Let's have a fun game! Wait... how does the horsey move again?</span>
+                    <span id="botMessage">Wait... how does the horsey move again?</span>
                     <span class="text-[#81b64c] font-bold not-italic">"</span>
                 </div>
             </div>
 
-            <!-- Move History Panel -->
-            <div class="bg-[#21201d] rounded-xl border border-[#312e2b] flex flex-col h-[270px] sm:h-[300px] shadow-lg overflow-hidden">
-                <div class="px-4 py-2.5 border-b border-[#312e2b] flex items-center justify-between bg-[#262521]">
-                    <h3 class="text-xs font-bold uppercase tracking-wider text-gray-300">Move History</h3>
-                    <div class="flex items-center gap-2">
-                        <label class="flex items-center gap-1.5 text-[11px] text-gray-400 cursor-pointer select-none">
-                            <input type="checkbox" id="evalToggle" checked onchange="toggleEvalBar()" class="accent-[#81b64c] rounded">
-                            Eval Bar
-                        </label>
+            <!-- Move History & Live Chat Panel -->
+            <div class="bg-[#21201d] rounded-xl border border-[#312e2b] flex flex-col h-[300px] sm:h-[330px] shadow-lg overflow-hidden">
+                <div class="px-3 py-2 border-b border-[#312e2b] flex items-center justify-between bg-[#262521]">
+                    <div class="flex items-center gap-1">
+                        <button id="tabMovesBtn" onclick="switchSidebarTab('moves')" class="px-3 py-1 rounded-md text-xs font-bold bg-[#383632] text-white transition">Moves</button>
+                        <button id="tabChatBtn" onclick="switchSidebarTab('chat')" class="px-3 py-1 rounded-md text-xs font-bold text-gray-400 hover:text-white transition hidden relative">
+                            Chat
+                            <span id="chatUnreadDot" class="hidden w-2 h-2 rounded-full bg-[#81b64c] absolute -top-0.5 -right-0.5"></span>
+                        </button>
                     </div>
+                    <label class="flex items-center gap-1.5 text-[11px] text-gray-400 cursor-pointer select-none">
+                        <input type="checkbox" id="evalToggle" checked onchange="toggleEvalBar()" class="accent-[#81b64c] rounded">
+                        Eval Bar
+                    </label>
                 </div>
+
+                <!-- Moves Tab Content -->
                 <div id="moveHistoryList" class="flex-1 overflow-y-auto custom-scroll p-2 space-y-0.5 text-sm">
                     <div class="text-center text-gray-500 text-xs py-10 italic">No moves yet. Make your first move!</div>
+                </div>
+
+                <!-- Chat Tab Content (Online Only) -->
+                <div id="chatPanel" class="hidden flex-1 flex-col overflow-hidden">
+                    <div id="chatMessages" class="flex-1 overflow-y-auto custom-scroll p-3 space-y-2 text-xs">
+                        <div class="text-center text-gray-500 italic py-4">Say hello to your opponent!</div>
+                    </div>
+                    <form onsubmit="sendChatMessage(event)" class="p-2 border-t border-[#312e2b] bg-[#1c1b18] flex gap-2">
+                        <input id="chatInput" type="text" maxlength="160" placeholder="Type a message..." class="flex-1 bg-[#2c2b29] border border-[#3d3a35] rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#81b64c]">
+                        <button type="submit" class="px-3 py-1.5 rounded-lg bg-[#81b64c] hover:bg-[#73a443] text-white text-xs font-bold transition">Send</button>
+                    </form>
                 </div>
             </div>
 
             <!-- Game Controls -->
             <div class="bg-[#21201d] rounded-xl border border-[#312e2b] p-3 shadow-lg grid grid-cols-2 gap-2">
-                <button onclick="openBotModal()" class="col-span-2 py-2.5 rounded-lg bg-[#81b64c] hover:bg-[#73a443] text-white font-bold text-sm transition shadow flex items-center justify-center gap-2">
+                <button onclick="openLobbyModal()" class="col-span-2 py-2.5 rounded-lg bg-[#81b64c] hover:bg-[#73a443] text-white font-bold text-sm transition shadow flex items-center justify-center gap-2">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
-                    New Game
+                    New Game / Lobby
                 </button>
                 <button onclick="undoMove()" id="undoBtn" class="py-2 rounded-lg bg-[#2c2b29] hover:bg-[#383632] border border-[#3d3a35] text-gray-200 font-semibold text-xs transition flex items-center justify-center gap-1.5">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a5 5 0 015 5v2M3 10l4-4m-4 4l4 4"/></svg>
                     Undo
+                </button>
+                <button onclick="offerDraw()" id="offerDrawBtn" class="hidden py-2 rounded-lg bg-[#2c2b29] hover:bg-[#383632] border border-[#3d3a35] text-amber-300 font-semibold text-xs transition items-center justify-center gap-1.5">
+                    <span>🤝</span> Offer Draw
                 </button>
                 <button onclick="flipBoard()" class="py-2 rounded-lg bg-[#2c2b29] hover:bg-[#383632] border border-[#3d3a35] text-gray-200 font-semibold text-xs transition flex items-center justify-center gap-1.5">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"/></svg>
@@ -310,31 +372,101 @@
         </aside>
     </main>
 
-    <!-- Bot Selection Modal -->
-    <div id="botModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <!-- Main Lobby / Mode Selection Modal -->
+    <div id="lobbyModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
         <div class="bg-[#21201d] border border-[#3d3a35] rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
-            <div class="px-5 py-4 border-b border-[#312e2b] flex items-center justify-between bg-[#262521]">
-                <div>
-                    <h2 class="text-lg font-extrabold text-white">Choose Your Opponent</h2>
-                    <p class="text-xs text-gray-400">Select a bot personality and your piece color</p>
+            <!-- Modal Header with Mode Tabs -->
+            <div class="px-5 pt-4 pb-3 border-b border-[#312e2b] bg-[#262521]">
+                <div class="flex items-center justify-between mb-3">
+                    <div>
+                        <h2 class="text-lg font-extrabold text-white">ChessMaster AI Arena</h2>
+                        <p class="text-xs text-gray-400">Play AI Bots or challenge players online in real time</p>
+                    </div>
+                    <button onclick="closeLobbyModal()" class="text-gray-400 hover:text-white p-1 rounded-lg hover:bg-[#383632]">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
                 </div>
-                <button onclick="closeBotModal()" class="text-gray-400 hover:text-white p-1 rounded-lg hover:bg-[#383632]">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
-                </button>
+                <div class="grid grid-cols-2 gap-1.5 bg-[#1b1a17] p-1 rounded-xl border border-[#312e2b]">
+                    <button id="modeTabBots" onclick="switchLobbyTab('bots')" class="py-2 rounded-lg text-xs sm:text-sm font-bold bg-[#81b64c] text-white transition">🤖 Play vs Bots</button>
+                    <button id="modeTabOnline" onclick="switchLobbyTab('online')" class="py-2 rounded-lg text-xs sm:text-sm font-bold text-gray-400 hover:text-white transition">🌐 Play Online</button>
+                </div>
             </div>
 
-            <div class="p-4 overflow-y-auto custom-scroll space-y-2.5" id="botListContainer"></div>
-
-            <div class="p-4 border-t border-[#312e2b] bg-[#262521] flex flex-col sm:flex-row items-center justify-between gap-3">
-                <div class="flex items-center gap-2 w-full sm:w-auto justify-center">
-                    <span class="text-xs font-semibold text-gray-400 mr-1">Play as:</span>
-                    <button onclick="selectColorPref('w')" data-color="w" class="color-pref-btn px-3 py-1.5 rounded-lg text-xs font-bold border border-[#81b64c] bg-[#81b64c]/20 text-white">White</button>
-                    <button onclick="selectColorPref('random')" data-color="random" class="color-pref-btn px-3 py-1.5 rounded-lg text-xs font-bold border border-[#3d3a35] bg-[#2c2b29] text-gray-300">Random</button>
-                    <button onclick="selectColorPref('b')" data-color="b" class="color-pref-btn px-3 py-1.5 rounded-lg text-xs font-bold border border-[#3d3a35] bg-[#2c2b29] text-gray-300">Black</button>
+            <!-- Bots Tab Content -->
+            <div id="lobbyBotsView" class="flex flex-col flex-1 overflow-hidden">
+                <div class="p-4 overflow-y-auto custom-scroll space-y-2.5 flex-1" id="botListContainer"></div>
+                <div class="p-4 border-t border-[#312e2b] bg-[#262521] flex flex-col sm:flex-row items-center justify-between gap-3">
+                    <div class="flex items-center gap-2 w-full sm:w-auto justify-center">
+                        <span class="text-xs font-semibold text-gray-400 mr-1">Play as:</span>
+                        <button onclick="selectColorPref('w')" data-color="w" class="color-pref-btn px-3 py-1.5 rounded-lg text-xs font-bold border border-[#81b64c] bg-[#81b64c]/20 text-white">White</button>
+                        <button onclick="selectColorPref('random')" data-color="random" class="color-pref-btn px-3 py-1.5 rounded-lg text-xs font-bold border border-[#3d3a35] bg-[#2c2b29] text-gray-300">Random</button>
+                        <button onclick="selectColorPref('b')" data-color="b" class="color-pref-btn px-3 py-1.5 rounded-lg text-xs font-bold border border-[#3d3a35] bg-[#2c2b29] text-gray-300">Black</button>
+                    </div>
+                    <button onclick="startBotGame()" class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-[#81b64c] hover:bg-[#73a443] text-white font-extrabold text-sm shadow-lg transition">
+                        Start Bot Match
+                    </button>
                 </div>
-                <button onclick="startNewGame()" class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-[#81b64c] hover:bg-[#73a443] text-white font-extrabold text-sm shadow-lg transition">
-                    Start Match
-                </button>
+            </div>
+
+            <!-- Online Multiplayer Tab Content -->
+            <div id="lobbyOnlineView" class="hidden flex-col flex-1 overflow-y-auto custom-scroll p-4 space-y-4">
+                <!-- Player Display Name -->
+                <div class="bg-[#2c2b29] border border-[#3d3a35] rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <label class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Your Player Name</label>
+                        <p class="text-[10px] text-gray-500">Shown to your online opponent</p>
+                    </div>
+                    <input id="playerNameInput" type="text" maxlength="20" class="bg-[#1c1b18] border border-[#3d3a35] rounded-lg px-3 py-1.5 text-sm font-bold text-white focus:outline-none focus:border-[#81b64c] w-full sm:w-48">
+                </div>
+
+                <!-- Create Room Card -->
+                <div class="bg-[#2c2b29] border border-[#3d3a35] rounded-xl p-4 space-y-3">
+                    <h3 class="text-sm font-extrabold text-white">Create a Private or Public Room</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="text-[11px] font-semibold text-gray-400 block mb-1">Your Color</label>
+                            <select id="onlineColorSelect" class="w-full bg-[#1c1b18] border border-[#3d3a35] rounded-lg px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-[#81b64c]">
+                                <option value="random">🎲 Random</option>
+                                <option value="w">♔ White</option>
+                                <option value="b">♚ Black</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="text-[11px] font-semibold text-gray-400 block mb-1">Time Control</label>
+                            <select id="onlineTimeSelect" class="w-full bg-[#1c1b18] border border-[#3d3a35] rounded-lg px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-[#81b64c]">
+                                <option value="0">∞ Unlimited</option>
+                                <option value="180">⚡ 3+0 Blitz</option>
+                                <option value="300" selected>🔥 5+0 Blitz</option>
+                                <option value="600">🕰️ 10+0 Rapid</option>
+                            </select>
+                        </div>
+                    </div>
+                    <button onclick="createOnlineRoom()" class="w-full py-2.5 rounded-xl bg-[#81b64c] hover:bg-[#73a443] text-white font-extrabold text-sm shadow transition">
+                        Create Room & Get Code
+                    </button>
+                </div>
+
+                <!-- Join by Code -->
+                <div class="bg-[#2c2b29] border border-[#3d3a35] rounded-xl p-4">
+                    <h3 class="text-sm font-extrabold text-white mb-2">Join by Room Code</h3>
+                    <div class="flex gap-2">
+                        <input id="joinCodeInput" type="text" maxlength="6" placeholder="e.g. A7K9P2" class="flex-1 uppercase font-mono tracking-widest bg-[#1c1b18] border border-[#3d3a35] rounded-lg px-3 py-2 text-sm font-bold text-white focus:outline-none focus:border-[#81b64c]">
+                        <button onclick="joinRoomByInput()" class="px-5 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm transition">Join</button>
+                    </div>
+                </div>
+
+                <!-- Live Open Lobbies -->
+                <div class="bg-[#2c2b29] border border-[#3d3a35] rounded-xl p-4">
+                    <div class="flex items-center justify-between mb-2">
+                        <h3 class="text-sm font-extrabold text-white">Open Lobbies</h3>
+                        <span class="text-[10px] font-semibold text-emerald-400 flex items-center gap-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Live
+                        </span>
+                    </div>
+                    <div id="openLobbiesList" class="space-y-2 max-h-40 overflow-y-auto custom-scroll">
+                        <div class="text-xs text-gray-500 italic text-center py-4">No open rooms right now. Create one above!</div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -357,14 +489,79 @@
                 <button onclick="rematchGame()" class="w-full py-2.5 rounded-xl bg-[#81b64c] hover:bg-[#73a443] text-white font-bold text-sm transition shadow">
                     Rematch
                 </button>
-                <button onclick="closeGameOverModal(); openBotModal();" class="w-full py-2.5 rounded-xl bg-[#2c2b29] hover:bg-[#383632] border border-[#3d3a35] text-gray-200 font-semibold text-sm transition">
-                    Switch Bot
+                <button onclick="closeGameOverModal(); openLobbyModal();" class="w-full py-2.5 rounded-xl bg-[#2c2b29] hover:bg-[#383632] border border-[#3d3a35] text-gray-200 font-semibold text-sm transition">
+                    Back to Lobby
                 </button>
             </div>
         </div>
     </div>
 
-<script>
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 pointer-events-none"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc, updateDoc, onSnapshot, collection, addDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+// ============================================================
+// 0. FIREBASE INITIALIZATION
+// ============================================================
+const appId = typeof __app_id !== 'undefined' ? __app_id : 'chessmaster-ai-arena';
+let db = null, auth = null, currentUser = null;
+let firebaseReady = false;
+let roomUnsub = null;
+let lobbiesUnsub = null;
+let chatUnsub = null;
+let clockInterval = null;
+
+function setConnStatus(state, text) {
+    const dot = document.getElementById('connDot');
+    const lbl = document.getElementById('connText');
+    lbl.textContent = text;
+    if (state === 'ok') dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+    else if (state === 'warn') dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+    else dot.className = 'w-2 h-2 rounded-full bg-red-500';
+}
+
+function showToast(msg, type = 'info') {
+    const container = document.getElementById('toastContainer');
+    const el = document.createElement('div');
+    const colors = type === 'error' ? 'bg-red-900/90 border-red-600 text-red-100'
+                 : type === 'success' ? 'bg-emerald-900/90 border-emerald-600 text-emerald-100'
+                 : 'bg-[#262521]/95 border-[#4a4741] text-gray-100';
+    el.className = `px-4 py-2.5 rounded-xl border text-xs font-bold shadow-2xl transition-all duration-300 ${colors}`;
+    el.textContent = msg;
+    container.appendChild(el);
+    setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 3200);
+}
+
+async function initFirebase() {
+    try {
+        if (typeof __firebase_config === 'undefined') {
+            setConnStatus('warn', 'Offline (Bots Ready)');
+            return;
+        }
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        db = getFirestore(app);
+        auth = getAuth(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+            await signInAnonymously(auth);
+        }
+        currentUser = auth.currentUser;
+        firebaseReady = true;
+        setConnStatus('ok', 'Online Ready');
+        subscribeOpenLobbies();
+    } catch (err) {
+        console.warn('Firebase init failed:', err);
+        setConnStatus('err', 'Online Unavailable');
+    }
+}
+
 // ============================================================
 // 1. SVG STAUNTON CHESS PIECES
 // ============================================================
@@ -392,66 +589,11 @@ const PIECE_UNICODE = {
 // 2. BOT PERSONALITIES
 // ============================================================
 const BOTS = [
-    {
-        id: 'randy',
-        name: 'Rookie Randy',
-        rating: 400,
-        avatar: '🤡',
-        color: 'text-amber-400',
-        desc: 'Just learned how the pieces move. Plays mostly random legal moves.',
-        greeting: "Wait... how does the horsey move again?",
-        winMsg: "Whoa, I actually won?! Beginners luck!",
-        loseMsg: "Oops! Did I leave my queen there again?",
-        depth: 0
-    },
-    {
-        id: 'chloe',
-        name: 'Casual Chloe',
-        rating: 800,
-        avatar: '☕',
-        color: 'text-emerald-400',
-        desc: 'Plays relaxed coffee-house chess. Grabs free pieces, occasionally blunders.',
-        greeting: "Hey! Ready for a chill game over coffee?",
-        winMsg: "Good game! Maybe we can play another round?",
-        loseMsg: "Ah, nice tactic! You definitely caught me napping.",
-        depth: 1
-    },
-    {
-        id: 'charlie',
-        name: 'Club Charlie',
-        rating: 1200,
-        avatar: '🎓',
-        color: 'text-sky-400',
-        desc: 'Solid club player. Evaluates material accurately and avoids simple traps.',
-        greeting: "Let's see if you know your basic tactics!",
-        winMsg: "Solid positional play wins the day. Good game!",
-        loseMsg: "Impressive! You outplayed me in the middlegame.",
-        depth: 2
-    },
-    {
-        id: 'tara',
-        name: 'Tactical Tara',
-        rating: 1600,
-        avatar: '⚡',
-        color: 'text-purple-400',
-        desc: 'Sharp tactician with strong piece-square positional awareness.',
-        greeting: "Don't blink—I'm looking for forks and pins!",
-        winMsg: "Boom! That tactic was too sharp to escape.",
-        loseMsg: "Well calculated! I missed that response.",
-        depth: 3
-    },
-    {
-        id: 'gus',
-        name: 'Grandmaster Gus',
-        rating: 2100,
-        avatar: '👑',
-        color: 'text-rose-400',
-        desc: 'Deep alpha-beta minimax search with positional heuristics and endgame savvy.',
-        greeting: "Show me your best preparation. No mercy.",
-        winMsg: "Precise technique. Analyze this one to improve.",
-        loseMsg: "Remarkable play! Truly grandmaster-level accuracy.",
-        depth: 4
-    }
+    { id: 'randy', name: 'Rookie Randy', rating: 400, avatar: '🤡', color: 'text-amber-400', desc: 'Just learned how the pieces move. Plays mostly random legal moves.', greeting: "Wait... how does the horsey move again?", winMsg: "Whoa, I actually won?! Beginner's luck!", loseMsg: "Oops! Did I leave my queen there again?", depth: 0 },
+    { id: 'chloe', name: 'Casual Chloe', rating: 800, avatar: '☕', color: 'text-emerald-400', desc: 'Plays relaxed coffee-house chess. Grabs free pieces, occasionally blunders.', greeting: "Hey! Ready for a chill game over coffee?", winMsg: "Good game! Maybe we can play another round?", loseMsg: "Ah, nice tactic! You definitely caught me napping.", depth: 1 },
+    { id: 'charlie', name: 'Club Charlie', rating: 1200, avatar: '🎓', color: 'text-sky-400', desc: 'Solid club player. Evaluates material accurately and avoids simple traps.', greeting: "Let's see if you know your basic tactics!", winMsg: "Solid positional play wins the day. Good game!", loseMsg: "Impressive! You outplayed me in the middlegame.", depth: 2 },
+    { id: 'tara', name: 'Tactical Tara', rating: 1600, avatar: '⚡', color: 'text-purple-400', desc: 'Sharp tactician with strong piece-square positional awareness.', greeting: "Don't blink—I'm looking for forks and pins!", winMsg: "Boom! That tactic was too sharp to escape.", loseMsg: "Well calculated! I missed that response.", depth: 3 },
+    { id: 'gus', name: 'Grandmaster Gus', rating: 2100, avatar: '👑', color: 'text-rose-400', desc: 'Deep alpha-beta minimax search with positional heuristics and endgame savvy.', greeting: "Show me your best preparation. No mercy.", winMsg: "Precise technique. Analyze this one to improve.", loseMsg: "Remarkable play! Truly grandmaster-level accuracy.", depth: 4 }
 ];
 
 // ============================================================
@@ -475,11 +617,9 @@ function playSound(type) {
         const ctx = getAudioCtx();
         if (!ctx) return;
         const now = ctx.currentTime;
-
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        osc.connect(gain);
-        gain.connect(ctx.destination);
+        osc.connect(gain); gain.connect(ctx.destination);
 
         if (type === 'move') {
             osc.type = 'triangle';
@@ -510,6 +650,13 @@ function playSound(type) {
             gain.gain.setValueAtTime(0.2, now);
             gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
             osc.start(now); osc.stop(now + 0.22);
+        } else if (type === 'chat') {
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(660, now);
+            osc.frequency.exponentialRampToValueAtTime(880, now + 0.08);
+            gain.gain.setValueAtTime(0.1, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+            osc.start(now); osc.stop(now + 0.13);
         } else if (type === 'gameover') {
             [440, 554, 659].forEach((freq, i) => {
                 const o = ctx.createOscillator();
@@ -525,85 +672,27 @@ function playSound(type) {
     } catch (e) {}
 }
 
-function toggleSound() {
+window.toggleSound = function() {
     soundEnabled = !soundEnabled;
     document.getElementById('soundOnIcon').classList.toggle('hidden', !soundEnabled);
     document.getElementById('soundOffIcon').classList.toggle('hidden', soundEnabled);
-}
+};
 
 // ============================================================
-// 4. COMPLETE CHESS ENGINE
+// 4. COMPLETE CHESS ENGINE + FEN IMPORT/EXPORT
 // ============================================================
 const PIECE_VALUES = { P: 100, N: 320, B: 330, R: 500, Q: 900, K: 20000 };
-
-// Piece-square tables (White perspective, row 0 = rank 8)
 const PST = {
-    P: [
-        [0,  0,  0,  0,  0,  0,  0,  0],
-        [50, 50, 50, 50, 50, 50, 50, 50],
-        [10, 10, 20, 30, 30, 20, 10, 10],
-        [5,  5, 10, 25, 25, 10,  5,  5],
-        [0,  0,  0, 20, 20,  0,  0,  0],
-        [5, -5,-10,  0,  0,-10, -5,  5],
-        [5, 10, 10,-20,-20, 10, 10,  5],
-        [0,  0,  0,  0,  0,  0,  0,  0]
-    ],
-    N: [
-        [-50,-40,-30,-30,-30,-30,-40,-50],
-        [-40,-20,  0,  0,  0,  0,-20,-40],
-        [-30,  0, 10, 15, 15, 10,  0,-30],
-        [-30,  5, 15, 20, 20, 15,  5,-30],
-        [-30,  0, 15, 20, 20, 15,  0,-30],
-        [-30,  5, 10, 15, 15, 10,  5,-30],
-        [-40,-20,  0,  5,  5,  0,-20,-40],
-        [-50,-40,-30,-30,-30,-30,-40,-50]
-    ],
-    B: [
-        [-20,-10,-10,-10,-10,-10,-10,-20],
-        [-10,  0,  0,  0,  0,  0,  0,-10],
-        [-10,  0,  5, 10, 10,  5,  0,-10],
-        [-10,  5,  5, 10, 10,  5,  5,-10],
-        [-10,  0, 10, 10, 10, 10,  0,-10],
-        [-10, 10, 10, 10, 10, 10, 10,-10],
-        [-10,  5,  0,  0,  0,  0,  5,-10],
-        [-20,-10,-10,-10,-10,-10,-10,-20]
-    ],
-    R: [
-        [0,  0,  0,  0,  0,  0,  0,  0],
-        [5, 10, 10, 10, 10, 10, 10,  5],
-        [-5, 0,  0,  0,  0,  0,  0, -5],
-        [-5, 0,  0,  0,  0,  0,  0, -5],
-        [-5, 0,  0,  0,  0,  0,  0, -5],
-        [-5, 0,  0,  0,  0,  0,  0, -5],
-        [-5, 0,  0,  0,  0,  0,  0, -5],
-        [0,  0,  0,  5,  5,  0,  0,  0]
-    ],
-    Q: [
-        [-20,-10,-10, -5, -5,-10,-10,-20],
-        [-10,  0,  0,  0,  0,  0,  0,-10],
-        [-10,  0,  5,  5,  5,  5,  0,-10],
-        [-5,   0,  5,  5,  5,  5,  0, -5],
-        [0,    0,  5,  5,  5,  5,  0, -5],
-        [-10,  5,  5,  5,  5,  5,  0,-10],
-        [-10,  0,  5,  0,  0,  0,  0,-10],
-        [-20,-10,-10, -5, -5,-10,-10,-20]
-    ],
-    K: [
-        [-30,-40,-40,-50,-50,-40,-40,-30],
-        [-30,-40,-40,-50,-50,-40,-40,-30],
-        [-30,-40,-40,-50,-50,-40,-40,-30],
-        [-30,-40,-40,-50,-50,-40,-40,-30],
-        [-20,-30,-30,-40,-40,-30,-30,-20],
-        [-10,-20,-20,-20,-20,-20,-20,-10],
-        [20,  20,  0,  0,  0,  0, 20, 20],
-        [20,  30, 10,  0,  0, 10, 30, 20]
-    ]
+    P: [[0,0,0,0,0,0,0,0],[50,50,50,50,50,50,50,50],[10,10,20,30,30,20,10,10],[5,5,10,25,25,10,5,5],[0,0,0,20,20,0,0,0],[5,-5,-10,0,0,-10,-5,5],[5,10,10,-20,-20,10,10,5],[0,0,0,0,0,0,0,0]],
+    N: [[-50,-40,-30,-30,-30,-30,-40,-50],[-40,-20,0,0,0,0,-20,-40],[-30,0,10,15,15,10,0,-30],[-30,5,15,20,20,15,5,-30],[-30,0,15,20,20,15,0,-30],[-30,5,10,15,15,10,5,-30],[-40,-20,0,5,5,0,-20,-40],[-50,-40,-30,-30,-30,-30,-40,-50]],
+    B: [[-20,-10,-10,-10,-10,-10,-10,-20],[-10,0,0,0,0,0,0,-10],[-10,0,5,10,10,5,0,-10],[-10,5,5,10,10,5,5,-10],[-10,0,10,10,10,10,0,-10],[-10,10,10,10,10,10,10,-10],[-10,5,0,0,0,0,5,-10],[-20,-10,-10,-10,-10,-10,-10,-20]],
+    R: [[0,0,0,0,0,0,0,0],[5,10,10,10,10,10,10,5],[-5,0,0,0,0,0,0,-5],[-5,0,0,0,0,0,0,-5],[-5,0,0,0,0,0,0,-5],[-5,0,0,0,0,0,0,-5],[-5,0,0,0,0,0,0,-5],[0,0,0,5,5,0,0,0]],
+    Q: [[-20,-10,-10,-5,-5,-10,-10,-20],[-10,0,0,0,0,0,0,-10],[-10,0,5,5,5,5,0,-10],[-5,0,5,5,5,5,0,-5],[0,0,5,5,5,5,0,-5],[-10,5,5,5,5,5,0,-10],[-10,0,5,0,0,0,0,-10],[-20,-10,-10,-5,-5,-10,-10,-20]],
+    K: [[-30,-40,-40,-50,-50,-40,-40,-30],[-30,-40,-40,-50,-50,-40,-40,-30],[-30,-40,-40,-50,-50,-40,-40,-30],[-30,-40,-40,-50,-50,-40,-40,-30],[-20,-30,-30,-40,-40,-30,-30,-20],[-10,-20,-20,-20,-20,-20,-20,-10],[20,20,0,0,0,0,20,20],[20,30,10,0,0,10,30,20]]
 };
 
 class ChessEngine {
-    constructor() {
-        this.reset();
-    }
+    constructor() { this.reset(); }
 
     reset() {
         this.board = [
@@ -618,11 +707,63 @@ class ChessEngine {
         ];
         this.turn = 'w';
         this.castling = { wK: true, wQ: true, bK: true, bQ: true };
-        this.enPassant = null; // {r, c}
+        this.enPassant = null;
         this.halfMoveClock = 0;
         this.fullMoveNumber = 1;
         this.history = [];
         this.sanHistory = [];
+    }
+
+    toFEN() {
+        const files = 'abcdefgh';
+        const rows = [];
+        for (let r = 0; r < 8; r++) {
+            let empty = 0, rowStr = '';
+            for (let c = 0; c < 8; c++) {
+                const p = this.board[r][c];
+                if (!p) empty++;
+                else {
+                    if (empty > 0) { rowStr += empty; empty = 0; }
+                    rowStr += p[0] === 'w' ? p[1] : p[1].toLowerCase();
+                }
+            }
+            if (empty > 0) rowStr += empty;
+            rows.push(rowStr);
+        }
+        let castleStr = '';
+        if (this.castling.wK) castleStr += 'K';
+        if (this.castling.wQ) castleStr += 'Q';
+        if (this.castling.bK) castleStr += 'k';
+        if (this.castling.bQ) castleStr += 'q';
+        if (!castleStr) castleStr = '-';
+        const epStr = this.enPassant ? (files[this.enPassant.c] + (8 - this.enPassant.r)) : '-';
+        return `${rows.join('/')} ${this.turn} ${castleStr} ${epStr} ${this.halfMoveClock} ${this.fullMoveNumber}`;
+    }
+
+    loadFEN(fen) {
+        const parts = fen.trim().split(/\s+/);
+        const rows = parts[0].split('/');
+        this.board = Array.from({ length: 8 }, () => Array(8).fill(null));
+        for (let r = 0; r < 8; r++) {
+            let c = 0;
+            for (const ch of rows[r]) {
+                if (ch >= '1' && ch <= '8') c += parseInt(ch, 10);
+                else {
+                    const color = ch === ch.toUpperCase() ? 'w' : 'b';
+                    this.board[r][c] = color + ch.toUpperCase();
+                    c++;
+                }
+            }
+        }
+        this.turn = parts[1] || 'w';
+        const cs = parts[2] || '-';
+        this.castling = { wK: cs.includes('K'), wQ: cs.includes('Q'), bK: cs.includes('k'), bQ: cs.includes('q') };
+        if (parts[3] && parts[3] !== '-') {
+            const files = 'abcdefgh';
+            this.enPassant = { c: files.indexOf(parts[3][0]), r: 8 - parseInt(parts[3][1], 10) };
+        } else this.enPassant = null;
+        this.halfMoveClock = parseInt(parts[4] || '0', 10);
+        this.fullMoveNumber = parseInt(parts[5] || '1', 10);
     }
 
     inBounds(r, c) { return r >= 0 && r < 8 && c >= 0 && c < 8; }
@@ -636,19 +777,16 @@ class ChessEngine {
     }
 
     isSquareAttacked(r, c, byColor) {
-        // Pawn attacks
         const pDir = byColor === 'w' ? 1 : -1;
         for (const dc of [-1, 1]) {
             const pr = r + pDir, pc = c + dc;
             if (this.inBounds(pr, pc) && this.board[pr][pc] === byColor + 'P') return true;
         }
-        // Knight attacks
         const knightMoves = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
         for (const [dr, dc] of knightMoves) {
             const nr = r + dr, nc = c + dc;
             if (this.inBounds(nr, nc) && this.board[nr][nc] === byColor + 'N') return true;
         }
-        // King attacks
         for (let dr = -1; dr <= 1; dr++) {
             for (let dc = -1; dc <= 1; dc++) {
                 if (dr === 0 && dc === 0) continue;
@@ -656,29 +794,19 @@ class ChessEngine {
                 if (this.inBounds(kr, kc) && this.board[kr][kc] === byColor + 'K') return true;
             }
         }
-        // Rook / Queen orthogonal
-        const ortho = [[-1,0],[1,0],[0,-1],[0,1]];
-        for (const [dr, dc] of ortho) {
+        for (const [dr, dc] of [[-1,0],[1,0],[0,-1],[0,1]]) {
             let nr = r + dr, nc = c + dc;
             while (this.inBounds(nr, nc)) {
                 const p = this.board[nr][nc];
-                if (p) {
-                    if (p[0] === byColor && (p[1] === 'R' || p[1] === 'Q')) return true;
-                    break;
-                }
+                if (p) { if (p[0] === byColor && (p[1] === 'R' || p[1] === 'Q')) return true; break; }
                 nr += dr; nc += dc;
             }
         }
-        // Bishop / Queen diagonal
-        const diag = [[-1,-1],[-1,1],[1,-1],[1,1]];
-        for (const [dr, dc] of diag) {
+        for (const [dr, dc] of [[-1,-1],[-1,1],[1,-1],[1,1]]) {
             let nr = r + dr, nc = c + dc;
             while (this.inBounds(nr, nc)) {
                 const p = this.board[nr][nc];
-                if (p) {
-                    if (p[0] === byColor && (p[1] === 'B' || p[1] === 'Q')) return true;
-                    break;
-                }
+                if (p) { if (p[0] === byColor && (p[1] === 'B' || p[1] === 'Q')) return true; break; }
                 nr += dr; nc += dc;
             }
         }
@@ -687,8 +815,7 @@ class ChessEngine {
 
     isInCheck(color) {
         const k = this.findKing(color);
-        if (!k) return false;
-        return this.isSquareAttacked(k.r, k.c, color === 'w' ? 'b' : 'w');
+        return k ? this.isSquareAttacked(k.r, k.c, color === 'w' ? 'b' : 'w') : false;
     }
 
     generatePseudoMoves(color) {
@@ -705,44 +832,32 @@ class ChessEngine {
                 const type = p[1];
 
                 if (type === 'P') {
-                    // Forward 1
                     const r1 = r + dir;
                     if (this.inBounds(r1, c) && !this.board[r1][c]) {
-                        if (r1 === promoRank) {
-                            ['Q','R','B','N'].forEach(pr => moves.push({ fromR: r, fromC: c, toR: r1, toC: c, piece: p, promotion: pr }));
-                        } else {
+                        if (r1 === promoRank) ['Q','R','B','N'].forEach(pr => moves.push({ fromR: r, fromC: c, toR: r1, toC: c, piece: p, promotion: pr }));
+                        else {
                             moves.push({ fromR: r, fromC: c, toR: r1, toC: c, piece: p });
-                            // Forward 2
                             const r2 = r + dir * 2;
-                            if (r === startRank && !this.board[r2][c]) {
-                                moves.push({ fromR: r, fromC: c, toR: r2, toC: c, piece: p, doublePush: true });
-                            }
+                            if (r === startRank && !this.board[r2][c]) moves.push({ fromR: r, fromC: c, toR: r2, toC: c, piece: p, doublePush: true });
                         }
                     }
-                    // Captures
                     for (const dc of [-1, 1]) {
                         const nc = c + dc;
                         if (!this.inBounds(r1, nc)) continue;
                         const target = this.board[r1][nc];
                         if (target && target[0] === opp) {
-                            if (r1 === promoRank) {
-                                ['Q','R','B','N'].forEach(pr => moves.push({ fromR: r, fromC: c, toR: r1, toC: nc, piece: p, captured: target, promotion: pr }));
-                            } else {
-                                moves.push({ fromR: r, fromC: c, toR: r1, toC: nc, piece: p, captured: target });
-                            }
+                            if (r1 === promoRank) ['Q','R','B','N'].forEach(pr => moves.push({ fromR: r, fromC: c, toR: r1, toC: nc, piece: p, captured: target, promotion: pr }));
+                            else moves.push({ fromR: r, fromC: c, toR: r1, toC: nc, piece: p, captured: target });
                         } else if (this.enPassant && this.enPassant.r === r1 && this.enPassant.c === nc) {
                             moves.push({ fromR: r, fromC: c, toR: r1, toC: nc, piece: p, captured: opp + 'P', enPassant: true });
                         }
                     }
                 } else if (type === 'N') {
-                    const jumps = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
-                    for (const [dr, dc] of jumps) {
+                    for (const [dr, dc] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]]) {
                         const nr = r + dr, nc = c + dc;
                         if (!this.inBounds(nr, nc)) continue;
                         const target = this.board[nr][nc];
-                        if (!target || target[0] === opp) {
-                            moves.push({ fromR: r, fromC: c, toR: nr, toC: nc, piece: p, captured: target || null });
-                        }
+                        if (!target || target[0] === opp) moves.push({ fromR: r, fromC: c, toR: nr, toC: nc, piece: p, captured: target || null });
                     }
                 } else if (type === 'B' || type === 'R' || type === 'Q') {
                     const dirs = [];
@@ -752,12 +867,8 @@ class ChessEngine {
                         let nr = r + dr, nc = c + dc;
                         while (this.inBounds(nr, nc)) {
                             const target = this.board[nr][nc];
-                            if (!target) {
-                                moves.push({ fromR: r, fromC: c, toR: nr, toC: nc, piece: p });
-                            } else {
-                                if (target[0] === opp) moves.push({ fromR: r, fromC: c, toR: nr, toC: nc, piece: p, captured: target });
-                                break;
-                            }
+                            if (!target) moves.push({ fromR: r, fromC: c, toR: nr, toC: nc, piece: p });
+                            else { if (target[0] === opp) moves.push({ fromR: r, fromC: c, toR: nr, toC: nc, piece: p, captured: target }); break; }
                             nr += dr; nc += dc;
                         }
                     }
@@ -768,22 +879,15 @@ class ChessEngine {
                             const nr = r + dr, nc = c + dc;
                             if (!this.inBounds(nr, nc)) continue;
                             const target = this.board[nr][nc];
-                            if (!target || target[0] === opp) {
-                                moves.push({ fromR: r, fromC: c, toR: nr, toC: nc, piece: p, captured: target || null });
-                            }
+                            if (!target || target[0] === opp) moves.push({ fromR: r, fromC: c, toR: nr, toC: nc, piece: p, captured: target || null });
                         }
                     }
-                    // Castling
                     const rank = color === 'w' ? 7 : 0;
                     if (r === rank && c === 4 && !this.isSquareAttacked(rank, 4, opp)) {
-                        if (this.castling[color + 'K'] && !this.board[rank][5] && !this.board[rank][6] &&
-                            !this.isSquareAttacked(rank, 5, opp) && !this.isSquareAttacked(rank, 6, opp)) {
+                        if (this.castling[color + 'K'] && !this.board[rank][5] && !this.board[rank][6] && !this.isSquareAttacked(rank, 5, opp) && !this.isSquareAttacked(rank, 6, opp))
                             moves.push({ fromR: rank, fromC: 4, toR: rank, toC: 6, piece: p, castle: 'K' });
-                        }
-                        if (this.castling[color + 'Q'] && !this.board[rank][3] && !this.board[rank][2] && !this.board[rank][1] &&
-                            !this.isSquareAttacked(rank, 3, opp) && !this.isSquareAttacked(rank, 2, opp)) {
+                        if (this.castling[color + 'Q'] && !this.board[rank][3] && !this.board[rank][2] && !this.board[rank][1] && !this.isSquareAttacked(rank, 3, opp) && !this.isSquareAttacked(rank, 2, opp))
                             moves.push({ fromR: rank, fromC: 4, toR: rank, toC: 2, piece: p, castle: 'Q' });
-                        }
                     }
                 }
             }
@@ -792,9 +896,8 @@ class ChessEngine {
     }
 
     getLegalMoves(color = this.turn) {
-        const pseudo = this.generatePseudoMoves(color);
         const legal = [];
-        for (const m of pseudo) {
+        for (const m of this.generatePseudoMoves(color)) {
             this.makeMoveRaw(m);
             if (!this.isInCheck(color)) legal.push(m);
             this.undoMoveRaw();
@@ -803,107 +906,62 @@ class ChessEngine {
     }
 
     makeMoveRaw(m) {
-        const state = {
-            move: m,
-            castling: { ...this.castling },
+        this.history.push({
+            move: m, castling: { ...this.castling },
             enPassant: this.enPassant ? { ...this.enPassant } : null,
-            halfMoveClock: this.halfMoveClock,
-            fullMoveNumber: this.fullMoveNumber
-        };
-        this.history.push(state);
-
+            halfMoveClock: this.halfMoveClock, fullMoveNumber: this.fullMoveNumber
+        });
         const color = m.piece[0];
         this.board[m.toR][m.toC] = m.promotion ? (color + m.promotion) : m.piece;
         this.board[m.fromR][m.fromC] = null;
-
-        if (m.enPassant) {
-            this.board[m.fromR][m.toC] = null;
-        }
-        if (m.castle === 'K') {
-            this.board[m.toR][5] = this.board[m.toR][7];
-            this.board[m.toR][7] = null;
-        } else if (m.castle === 'Q') {
-            this.board[m.toR][3] = this.board[m.toR][0];
-            this.board[m.toR][0] = null;
-        }
-
-        // Update castling rights
+        if (m.enPassant) this.board[m.fromR][m.toC] = null;
+        if (m.castle === 'K') { this.board[m.toR][5] = this.board[m.toR][7]; this.board[m.toR][7] = null; }
+        else if (m.castle === 'Q') { this.board[m.toR][3] = this.board[m.toR][0]; this.board[m.toR][0] = null; }
         if (m.piece === 'wK') { this.castling.wK = false; this.castling.wQ = false; }
         if (m.piece === 'bK') { this.castling.bK = false; this.castling.bQ = false; }
-        if (m.fromR === 7 && m.fromC === 0 || m.toR === 7 && m.toC === 0) this.castling.wQ = false;
-        if (m.fromR === 7 && m.fromC === 7 || m.toR === 7 && m.toC === 7) this.castling.wK = false;
-        if (m.fromR === 0 && m.fromC === 0 || m.toR === 0 && m.toC === 0) this.castling.bQ = false;
-        if (m.fromR === 0 && m.fromC === 7 || m.toR === 0 && m.toC === 7) this.castling.bK = false;
-
+        if ((m.fromR === 7 && m.fromC === 0) || (m.toR === 7 && m.toC === 0)) this.castling.wQ = false;
+        if ((m.fromR === 7 && m.fromC === 7) || (m.toR === 7 && m.toC === 7)) this.castling.wK = false;
+        if ((m.fromR === 0 && m.fromC === 0) || (m.toR === 0 && m.toC === 0)) this.castling.bQ = false;
+        if ((m.fromR === 0 && m.fromC === 7) || (m.toR === 0 && m.toC === 7)) this.castling.bK = false;
         this.enPassant = m.doublePush ? { r: (m.fromR + m.toR) / 2, c: m.fromC } : null;
-
-        if (m.piece[1] === 'P' || m.captured) this.halfMoveClock = 0;
-        else this.halfMoveClock++;
-
+        if (m.piece[1] === 'P' || m.captured) this.halfMoveClock = 0; else this.halfMoveClock++;
         if (this.turn === 'b') this.fullMoveNumber++;
         this.turn = this.turn === 'w' ? 'b' : 'w';
     }
 
     undoMoveRaw() {
         if (this.history.length === 0) return null;
-        const state = this.history.pop();
-        const m = state.move;
-
+        const s = this.history.pop(); const m = s.move;
         this.turn = this.turn === 'w' ? 'b' : 'w';
-        this.castling = state.castling;
-        this.enPassant = state.enPassant;
-        this.halfMoveClock = state.halfMoveClock;
-        this.fullMoveNumber = state.fullMoveNumber;
-
+        this.castling = s.castling; this.enPassant = s.enPassant;
+        this.halfMoveClock = s.halfMoveClock; this.fullMoveNumber = s.fullMoveNumber;
         this.board[m.fromR][m.fromC] = m.piece;
-        if (m.enPassant) {
-            this.board[m.toR][m.toC] = null;
-            this.board[m.fromR][m.toC] = m.captured;
-        } else {
-            this.board[m.toR][m.toC] = m.captured || null;
-        }
-        if (m.castle === 'K') {
-            this.board[m.toR][7] = this.board[m.toR][5];
-            this.board[m.toR][5] = null;
-        } else if (m.castle === 'Q') {
-            this.board[m.toR][0] = this.board[m.toR][3];
-            this.board[m.toR][3] = null;
-        }
+        if (m.enPassant) { this.board[m.toR][m.toC] = null; this.board[m.fromR][m.toC] = m.captured; }
+        else this.board[m.toR][m.toC] = m.captured || null;
+        if (m.castle === 'K') { this.board[m.toR][7] = this.board[m.toR][5]; this.board[m.toR][5] = null; }
+        else if (m.castle === 'Q') { this.board[m.toR][0] = this.board[m.toR][3]; this.board[m.toR][3] = null; }
         return m;
     }
 
     makeMoveWithSAN(m) {
         const files = 'abcdefgh';
         let san = '';
-        if (m.castle === 'K') {
-            san = 'O-O';
-        } else if (m.castle === 'Q') {
-            san = 'O-O-O';
-        } else {
+        if (m.castle === 'K') san = 'O-O';
+        else if (m.castle === 'Q') san = 'O-O-O';
+        else {
             if (m.piece[1] !== 'P') {
                 san += m.piece[1];
-                // Disambiguation
-                const others = this.getLegalMoves().filter(om =>
-                    om.piece === m.piece && om.toR === m.toR && om.toC === m.toC &&
-                    (om.fromR !== m.fromR || om.fromC !== m.fromC)
-                );
-                if (others.length > 0) {
-                    if (others.some(om => om.fromC !== m.fromC)) san += files[m.fromC];
-                    else san += (8 - m.fromR);
-                }
-            } else if (m.captured) {
-                san += files[m.fromC];
-            }
+                const others = this.getLegalMoves().filter(om => om.piece === m.piece && om.toR === m.toR && om.toC === m.toC && (om.fromR !== m.fromR || om.fromC !== m.fromC));
+                if (others.length > 0) san += others.some(om => om.fromC !== m.fromC) ? files[m.fromC] : (8 - m.fromR);
+            } else if (m.captured) san += files[m.fromC];
             if (m.captured) san += 'x';
             san += files[m.toC] + (8 - m.toR);
             if (m.promotion) san += '=' + m.promotion;
         }
-
         this.makeMoveRaw(m);
         const oppLegal = this.getLegalMoves();
         const inCheck = this.isInCheck(this.turn);
         if (inCheck) san += (oppLegal.length === 0 ? '#' : '+');
-
         this.sanHistory.push(san);
         return { san, inCheck, oppLegalCount: oppLegal.length };
     }
@@ -913,9 +971,7 @@ class ChessEngine {
         for (let r = 0; r < 8; r++)
             for (let c = 0; c < 8; c++)
                 if (this.board[r][c] && this.board[r][c][1] !== 'K') pieces.push(this.board[r][c]);
-        if (pieces.length === 0) return true;
-        if (pieces.length === 1 && (pieces[0][1] === 'N' || pieces[0][1] === 'B')) return true;
-        return false;
+        return pieces.length === 0 || (pieces.length === 1 && (pieces[0][1] === 'N' || pieces[0][1] === 'B'));
     }
 
     getGameStatus() {
@@ -937,11 +993,7 @@ class ChessEngine {
                 const p = this.board[r][c];
                 if (!p) continue;
                 const val = PIECE_VALUES[p[1]];
-                let pstVal = 0;
-                if (usePST) {
-                    const table = PST[p[1]];
-                    pstVal = p[0] === 'w' ? table[r][c] : table[7 - r][c];
-                }
+                const pstVal = usePST ? (p[0] === 'w' ? PST[p[1]][r][c] : PST[p[1]][7 - r][c]) : 0;
                 score += p[0] === 'w' ? (val + pstVal) : -(val + pstVal);
             }
         }
@@ -952,21 +1004,18 @@ class ChessEngine {
         const start = { P: 8, N: 2, B: 2, R: 2, Q: 1 };
         const countW = { P: 0, N: 0, B: 0, R: 0, Q: 0 };
         const countB = { P: 0, N: 0, B: 0, R: 0, Q: 0 };
-        for (let r = 0; r < 8; r++) {
+        for (let r = 0; r < 8; r++)
             for (let c = 0; c < 8; c++) {
                 const p = this.board[r][c];
                 if (!p || p[1] === 'K') continue;
-                if (p[0] === 'w') countW[p[1]]++;
-                else countB[p[1]]++;
+                if (p[0] === 'w') countW[p[1]]++; else countB[p[1]]++;
             }
-        }
         const order = ['Q', 'R', 'B', 'N', 'P'];
         const capturedByWhite = [], capturedByBlack = [];
         let matW = 0, matB = 0;
         for (const t of order) {
             const val = PIECE_VALUES[t] / 100;
-            matW += countW[t] * val;
-            matB += countB[t] * val;
+            matW += countW[t] * val; matB += countB[t] * val;
             for (let i = 0; i < Math.max(0, start[t] - countB[t]); i++) capturedByWhite.push('b' + t);
             for (let i = 0; i < Math.max(0, start[t] - countW[t]); i++) capturedByBlack.push('w' + t);
         }
@@ -979,20 +1028,16 @@ class ChessEngine {
 // ============================================================
 function orderMoves(moves) {
     return moves.sort((a, b) => {
-        const scoreA = (a.captured ? PIECE_VALUES[a.captured[1]] * 10 - PIECE_VALUES[a.piece[1]] : 0) + (a.promotion ? 800 : 0);
-        const scoreB = (b.captured ? PIECE_VALUES[b.captured[1]] * 10 - PIECE_VALUES[b.piece[1]] : 0) + (b.promotion ? 800 : 0);
-        return scoreB - scoreA;
+        const sA = (a.captured ? PIECE_VALUES[a.captured[1]] * 10 - PIECE_VALUES[a.piece[1]] : 0) + (a.promotion ? 800 : 0);
+        const sB = (b.captured ? PIECE_VALUES[b.captured[1]] * 10 - PIECE_VALUES[b.piece[1]] : 0) + (b.promotion ? 800 : 0);
+        return sB - sA;
     });
 }
 
 function minimax(engine, depth, alpha, beta, maximizing, usePST) {
     if (depth === 0) return engine.evaluateBoard(usePST);
     const legal = orderMoves(engine.getLegalMoves());
-    if (legal.length === 0) {
-        if (engine.isInCheck(engine.turn)) return maximizing ? (-99999 - depth) : (99999 + depth);
-        return 0;
-    }
-
+    if (legal.length === 0) return engine.isInCheck(engine.turn) ? (maximizing ? -99999 - depth : 99999 + depth) : 0;
     if (maximizing) {
         let maxEval = -Infinity;
         for (const m of legal) {
@@ -1021,52 +1066,33 @@ function minimax(engine, depth, alpha, beta, maximizing, usePST) {
 function chooseBotMove(engine, bot) {
     const legal = engine.getLegalMoves();
     if (legal.length === 0) return null;
-
-    // Rookie Randy: random legal moves
-    if (bot.depth === 0) {
-        return legal[Math.floor(Math.random() * legal.length)];
-    }
-
-    // Casual Chloe: 35% chance to blunder random move, else depth 1 material capture
-    if (bot.depth === 1 && Math.random() < 0.35) {
-        return legal[Math.floor(Math.random() * legal.length)];
-    }
+    if (bot.depth === 0) return legal[Math.floor(Math.random() * legal.length)];
+    if (bot.depth === 1 && Math.random() < 0.35) return legal[Math.floor(Math.random() * legal.length)];
 
     const maximizing = engine.turn === 'w';
     const usePST = bot.depth >= 3;
-    const searchDepth = bot.depth === 4 ? 3 : bot.depth; // Keep browser super snappy
-    const ordered = orderMoves(legal);
-
-    let bestMove = ordered[0];
-    let bestScore = maximizing ? -Infinity : Infinity;
-
-    for (const m of ordered) {
+    const searchDepth = bot.depth === 4 ? 3 : bot.depth;
+    let bestMove = legal[0], bestScore = maximizing ? -Infinity : Infinity;
+    for (const m of orderMoves(legal)) {
         engine.makeMoveRaw(m);
         const score = minimax(engine, searchDepth - 1, -Infinity, Infinity, !maximizing, usePST);
         engine.undoMoveRaw();
-
-        // Add tiny jitter for variety on lower bots
-        const jitter = bot.depth < 3 ? (Math.random() * 14 - 7) : (Math.random() * 4 - 2);
-        const adjusted = score + jitter;
-
-        if (maximizing) {
-            if (adjusted > bestScore) { bestScore = adjusted; bestMove = m; }
-        } else {
-            if (adjusted < bestScore) { bestScore = adjusted; bestMove = m; }
-        }
+        const adj = score + (bot.depth < 3 ? (Math.random() * 14 - 7) : (Math.random() * 4 - 2));
+        if (maximizing ? adj > bestScore : adj < bestScore) { bestScore = adj; bestMove = m; }
     }
     return bestMove;
 }
 
 // ============================================================
-// 6. UI STATE & INTERACTION
+// 6. GLOBAL APP STATE
 // ============================================================
 const engine = new ChessEngine();
+let gameMode = 'bots'; // 'bots' | 'online'
 let selectedBot = BOTS[0];
 let colorPref = 'w';
 let playerColor = 'w';
 let boardFlipped = false;
-let selectedSquare = null; // {r, c}
+let selectedSquare = null;
 let validMovesForSelected = [];
 let lastMove = null;
 let isBotThinking = false;
@@ -1074,20 +1100,475 @@ let gameOver = false;
 let pendingPromotion = null;
 let dragState = null;
 
+// Online state
+let currentRoomId = null;
+let currentRoomData = null;
+let lastSeenChatCount = 0;
+let activeSidebarTab = 'moves';
+const guestFallbackName = ['Knight','Bishop','Rook','Queen','Pawn','King'][Math.floor(Math.random() * 6)] + Math.floor(100 + Math.random() * 900);
+
+function getPlayerName() {
+    const input = document.getElementById('playerNameInput');
+    return (input && input.value.trim()) ? input.value.trim() : guestFallbackName;
+}
+
+function generateRoomCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let code = '';
+    for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+    return code;
+}
+
+function formatClock(sec) {
+    if (sec === null || sec === undefined) return '--:--';
+    const s = Math.max(0, Math.floor(sec));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${m}:${r.toString().padStart(2, '0')}`;
+}
+
+// ============================================================
+// 7. FIREBASE MULTIPLAYER ROOM LOGIC
+// ============================================================
+function roomsCollection() {
+    return collection(db, 'artifacts', appId, 'public', 'data', 'chess_rooms');
+}
+
+function roomDocRef(roomId) {
+    return doc(db, 'artifacts', appId, 'public', 'data', 'chess_rooms', roomId);
+}
+
+function chatCollection(roomId) {
+    return collection(db, 'artifacts', appId, 'public', 'data', 'chess_rooms', roomId, 'messages');
+}
+
+function subscribeOpenLobbies() {
+    if (!firebaseReady || !currentUser) return;
+    if (lobbiesUnsub) lobbiesUnsub();
+    lobbiesUnsub = onSnapshot(roomsCollection(), (snap) => {
+        const listEl = document.getElementById('openLobbiesList');
+        const waitingRooms = [];
+        snap.forEach(d => {
+            const data = d.data();
+            if (data.status === 'waiting') waitingRooms.push({ id: d.id, ...data });
+        });
+        waitingRooms.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        if (waitingRooms.length === 0) {
+            listEl.innerHTML = `<div class="text-xs text-gray-500 italic text-center py-4">No open rooms right now. Create one above!</div>`;
+            return;
+        }
+        listEl.innerHTML = waitingRooms.map(r => {
+            const hostName = r.whiteName || r.blackName || 'Player';
+            const tc = r.timeControl > 0 ? `${Math.round(r.timeControl/60)}+0` : '∞';
+            const isMine = (r.whiteId === currentUser.uid || r.blackId === currentUser.uid);
+            return `
+                <div class="flex items-center justify-between bg-[#1c1b18] border border-[#3d3a35] rounded-lg px-3 py-2">
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-bold text-white truncate">${escapeHtml(hostName)}</span>
+                            <span class="text-[10px] font-mono text-gray-400 bg-[#2c2b29] px-1.5 py-0.5 rounded">${r.id}</span>
+                        </div>
+                        <span class="text-[10px] text-gray-400">Time: ${tc} • Waiting</span>
+                    </div>
+                    <button onclick="joinOnlineRoom('${r.id}')" class="px-3 py-1 rounded-lg text-xs font-bold transition ${isMine ? 'bg-[#383632] text-gray-300' : 'bg-[#81b64c] hover:bg-[#73a443] text-white'}">
+                        ${isMine ? 'Rejoin' : 'Join'}
+                    </button>
+                </div>
+            `;
+        }).join('');
+    }, (err) => console.warn('Lobbies listener error:', err));
+}
+
+window.createOnlineRoom = async function() {
+    if (!firebaseReady || !currentUser) {
+        showToast('Online multiplayer requires an active connection.', 'error');
+        return;
+    }
+    const name = getPlayerName();
+    const colorChoice = document.getElementById('onlineColorSelect').value;
+    const assigned = colorChoice === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : colorChoice;
+    const timeControl = parseInt(document.getElementById('onlineTimeSelect').value, 10);
+    const roomId = generateRoomCode();
+
+    engine.reset();
+    const payload = {
+        id: roomId,
+        status: 'waiting',
+        fen: engine.toFEN(),
+        turn: 'w',
+        sanHistory: [],
+        lastMove: null,
+        whiteId: assigned === 'w' ? currentUser.uid : null,
+        whiteName: assigned === 'w' ? name : null,
+        blackId: assigned === 'b' ? currentUser.uid : null,
+        blackName: assigned === 'b' ? name : null,
+        timeControl,
+        whiteTime: timeControl > 0 ? timeControl : null,
+        blackTime: timeControl > 0 ? timeControl : null,
+        lastMoveAt: Date.now(),
+        winner: null,
+        reason: null,
+        drawOfferBy: null,
+        createdAt: Date.now()
+    };
+
+    try {
+        await setDoc(roomDocRef(roomId), payload);
+        showToast(`Room ${roomId} created! Share the code.`, 'success');
+        enterOnlineRoom(roomId);
+    } catch (e) {
+        showToast('Could not create room. Please try again.', 'error');
+        console.error(e);
+    }
+};
+
+window.joinRoomByInput = function() {
+    const code = document.getElementById('joinCodeInput').value.trim().toUpperCase();
+    if (code.length !== 6) {
+        showToast('Enter a valid 6-character room code.', 'error');
+        return;
+    }
+    window.joinOnlineRoom(code);
+};
+
+window.joinOnlineRoom = async function(roomId) {
+    if (!firebaseReady || !currentUser) {
+        showToast('Online multiplayer requires an active connection.', 'error');
+        return;
+    }
+    try {
+        const ref = roomDocRef(roomId);
+        const snap = await getDoc(ref);
+        if (!snap.exists()) {
+            showToast(`Room ${roomId} not found.`, 'error');
+            return;
+        }
+        const data = snap.data();
+        const name = getPlayerName();
+
+        if (data.whiteId === currentUser.uid || data.blackId === currentUser.uid) {
+            enterOnlineRoom(roomId);
+            return;
+        }
+        if (data.status !== 'waiting') {
+            showToast('This room is already full or finished.', 'error');
+            return;
+        }
+
+        const updates = { status: 'playing', lastMoveAt: Date.now() };
+        if (!data.whiteId) { updates.whiteId = currentUser.uid; updates.whiteName = name; }
+        else { updates.blackId = currentUser.uid; updates.blackName = name; }
+
+        await updateDoc(ref, updates);
+        showToast(`Joined room ${roomId}!`, 'success');
+        enterOnlineRoom(roomId);
+    } catch (e) {
+        showToast('Failed to join room.', 'error');
+        console.error(e);
+    }
+};
+
+function enterOnlineRoom(roomId) {
+    cleanupOnlineListeners();
+    gameMode = 'online';
+    currentRoomId = roomId;
+    gameOver = false;
+    selectedSquare = null;
+    validMovesForSelected = [];
+
+    closeLobbyModal();
+    closeGameOverModal();
+
+    document.getElementById('onlineRoomBanner').classList.remove('hidden');
+    document.getElementById('onlineRoomBanner').classList.add('flex');
+    document.getElementById('activeRoomCode').textContent = roomId;
+    document.getElementById('botInfoCard').classList.add('hidden');
+    document.getElementById('undoBtn').classList.add('hidden');
+    document.getElementById('offerDrawBtn').classList.remove('hidden');
+    document.getElementById('offerDrawBtn').classList.add('flex');
+    document.getElementById('tabChatBtn').classList.remove('hidden');
+
+    roomUnsub = onSnapshot(roomDocRef(roomId), (snap) => {
+        if (!snap.exists()) {
+            showToast('Room was closed.', 'error');
+            window.leaveOnlineRoom();
+            return;
+        }
+        syncOnlineRoomState(snap.data());
+    }, (err) => console.warn('Room listener error:', err));
+
+    chatUnsub = onSnapshot(chatCollection(roomId), (snap) => {
+        const msgs = [];
+        snap.forEach(d => msgs.push(d.data()));
+        msgs.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+        renderChatMessages(msgs);
+    }, (err) => console.warn('Chat listener error:', err));
+
+    startClockTicker();
+}
+
+function syncOnlineRoomState(data) {
+    const prevMoveCount = currentRoomData ? (currentRoomData.sanHistory || []).length : -1;
+    currentRoomData = data;
+
+    playerColor = (data.blackId === currentUser.uid) ? 'b' : 'w';
+    boardFlipped = playerColor === 'b';
+
+    engine.loadFEN(data.fen);
+    engine.sanHistory = Array.isArray(data.sanHistory) ? [...data.sanHistory] : [];
+    lastMove = data.lastMove || null;
+
+    if (prevMoveCount !== -1 && engine.sanHistory.length > prevMoveCount) {
+        if (engine.isInCheck(engine.turn)) playSound('check');
+        else if (lastMove && lastMove.castle) playSound('castle');
+        else if (lastMove && lastMove.captured) playSound('capture');
+        else playSound('move');
+    }
+
+    const waitBadge = document.getElementById('onlineWaitBadge');
+    waitBadge.classList.toggle('hidden', data.status !== 'waiting');
+
+    // Draw offer banner
+    const drawBanner = document.getElementById('drawOfferBanner');
+    const oppColor = playerColor === 'w' ? 'b' : 'w';
+    const hasIncomingDraw = data.status === 'playing' && data.drawOfferBy === oppColor;
+    drawBanner.classList.toggle('hidden', !hasIncomingDraw);
+    drawBanner.classList.toggle('flex', hasIncomingDraw);
+
+    if (data.status === 'finished' && !gameOver) {
+        handleGameOver({ over: true, winner: data.winner, reason: data.reason || 'Game Over' }, true);
+    } else if (data.status === 'playing' && gameOver) {
+        gameOver = false;
+        closeGameOverModal();
+    }
+
+    renderBoard();
+    renderMoveHistory();
+    updatePlayerBars();
+    updateEvalBar();
+    updateClockUI();
+}
+
+function startClockTicker() {
+    if (clockInterval) clearInterval(clockInterval);
+    clockInterval = setInterval(() => {
+        if (gameMode !== 'online' || !currentRoomData || currentRoomData.status !== 'playing' || !currentRoomData.timeControl) return;
+        updateClockUI();
+        // Host detects flag fall
+        const elapsed = (Date.now() - (currentRoomData.lastMoveAt || Date.now())) / 1000;
+        const wLeft = (currentRoomData.whiteTime ?? 0) - (currentRoomData.turn === 'w' ? elapsed : 0);
+        const bLeft = (currentRoomData.blackTime ?? 0) - (currentRoomData.turn === 'b' ? elapsed : 0);
+        if (currentRoomData.whiteId === currentUser.uid && !gameOver) {
+            if (wLeft <= 0) finishOnlineGame('b', 'Timeout');
+            else if (bLeft <= 0) finishOnlineGame('w', 'Timeout');
+        }
+    }, 250);
+}
+
+function updateClockUI() {
+    const topClock = document.getElementById('topClock');
+    const botClock = document.getElementById('bottomClock');
+    if (gameMode !== 'online' || !currentRoomData || !currentRoomData.timeControl) {
+        topClock.classList.add('hidden');
+        botClock.classList.add('hidden');
+        return;
+    }
+    topClock.classList.remove('hidden');
+    botClock.classList.remove('hidden');
+
+    const elapsed = currentRoomData.status === 'playing' ? (Date.now() - (currentRoomData.lastMoveAt || Date.now())) / 1000 : 0;
+    const wLeft = (currentRoomData.whiteTime ?? 0) - (currentRoomData.turn === 'w' ? elapsed : 0);
+    const bLeft = (currentRoomData.blackTime ?? 0) - (currentRoomData.turn === 'b' ? elapsed : 0);
+
+    const topIsWhite = boardFlipped;
+    const tTime = topIsWhite ? wLeft : bLeft;
+    const bTime = topIsWhite ? bLeft : wLeft;
+    const tActive = currentRoomData.status === 'playing' && ((topIsWhite && currentRoomData.turn === 'w') || (!topIsWhite && currentRoomData.turn === 'b'));
+    const bActive = currentRoomData.status === 'playing' && !tActive;
+
+    topClock.textContent = formatClock(tTime);
+    botClock.textContent = formatClock(bTime);
+
+    topClock.className = `font-mono font-extrabold text-sm sm:text-base px-2.5 py-1 rounded border border-[#3d3a35] ${tTime < 20 && tActive ? 'clock-low' : tActive ? 'clock-active' : 'bg-[#2c2b29] text-gray-300'}`;
+    botClock.className = `font-mono font-extrabold text-sm sm:text-base px-2.5 py-1 rounded border border-[#3d3a35] ${bTime < 20 && bActive ? 'clock-low' : bActive ? 'clock-active' : 'bg-[#2c2b29] text-gray-300'}`;
+}
+
+async function pushOnlineMove(move) {
+    if (!currentRoomId || !currentRoomData) return;
+    const now = Date.now();
+    const elapsed = (now - (currentRoomData.lastMoveAt || now)) / 1000;
+    let wTime = currentRoomData.whiteTime;
+    let bTime = currentRoomData.blackTime;
+    if (currentRoomData.timeControl > 0) {
+        if (playerColor === 'w') wTime = Math.max(0, (wTime ?? 0) - elapsed);
+        else bTime = Math.max(0, (bTime ?? 0) - elapsed);
+    }
+
+    const status = engine.getGameStatus();
+    const update = {
+        fen: engine.toFEN(),
+        turn: engine.turn,
+        sanHistory: engine.sanHistory,
+        lastMove: { fromR: move.fromR, fromC: move.fromC, toR: move.toR, toC: move.toC, captured: move.captured || null, castle: move.castle || null },
+        whiteTime: wTime,
+        blackTime: bTime,
+        lastMoveAt: now,
+        drawOfferBy: null
+    };
+    if (status.over) {
+        update.status = 'finished';
+        update.winner = status.winner;
+        update.reason = status.reason;
+    }
+    try {
+        await updateDoc(roomDocRef(currentRoomId), update);
+    } catch (e) {
+        showToast('Failed to sync move.', 'error');
+        console.error(e);
+    }
+}
+
+async function finishOnlineGame(winner, reason) {
+    if (!currentRoomId) return;
+    try {
+        await updateDoc(roomDocRef(currentRoomId), { status: 'finished', winner, reason, drawOfferBy: null });
+    } catch (e) {}
+}
+
+window.offerDraw = async function() {
+    if (gameMode !== 'online' || !currentRoomId || !currentRoomData || currentRoomData.status !== 'playing') return;
+    try {
+        await updateDoc(roomDocRef(currentRoomId), { drawOfferBy: playerColor });
+        showToast('Draw offer sent.', 'info');
+    } catch (e) { showToast('Could not send draw offer.', 'error'); }
+};
+
+window.respondDrawOffer = async function(accept) {
+    if (!currentRoomId) return;
+    if (accept) await finishOnlineGame('draw', 'Draw by Agreement');
+    else await updateDoc(roomDocRef(currentRoomId), { drawOfferBy: null });
+};
+
+window.sendChatMessage = async function(e) {
+    e.preventDefault();
+    const input = document.getElementById('chatInput');
+    const text = input.value.trim();
+    if (!text || !currentRoomId || !currentUser) return;
+    input.value = '';
+    try {
+        await addDoc(chatCollection(currentRoomId), {
+            senderId: currentUser.uid,
+            senderName: getPlayerName(),
+            text,
+            createdAt: Date.now()
+        });
+    } catch (err) { showToast('Message failed to send.', 'error'); }
+};
+
+function renderChatMessages(msgs) {
+    const box = document.getElementById('chatMessages');
+    if (msgs.length === 0) {
+        box.innerHTML = `<div class="text-center text-gray-500 italic py-4">Say hello to your opponent!</div>`;
+        return;
+    }
+    if (msgs.length > lastSeenChatCount && lastSeenChatCount > 0) {
+        const latest = msgs[msgs.length - 1];
+        if (latest.senderId !== currentUser?.uid) {
+            playSound('chat');
+            if (activeSidebarTab !== 'chat') document.getElementById('chatUnreadDot').classList.remove('hidden');
+        }
+    }
+    lastSeenChatCount = msgs.length;
+    box.innerHTML = msgs.map(m => {
+        const isMe = m.senderId === currentUser?.uid;
+        return `
+            <div class="flex flex-col ${isMe ? 'items-end' : 'items-start'}">
+                <span class="text-[10px] text-gray-500 mb-0.5 px-1">${escapeHtml(m.senderName)}</span>
+                <div class="px-3 py-1.5 rounded-xl max-w-[85%] break-words ${isMe ? 'bg-[#81b64c] text-white' : 'bg-[#2c2b29] text-gray-200 border border-[#3d3a35]'}">${escapeHtml(m.text)}</div>
+            </div>
+        `;
+    }).join('');
+    box.scrollTop = box.scrollHeight;
+}
+
+window.copyRoomCode = function() {
+    if (!currentRoomId) return;
+    const temp = document.createElement('textarea');
+    temp.value = currentRoomId;
+    document.body.appendChild(temp);
+    temp.select();
+    document.execCommand('copy');
+    temp.remove();
+    showToast(`Copied room code: ${currentRoomId}`, 'success');
+};
+
+function cleanupOnlineListeners() {
+    if (roomUnsub) { roomUnsub(); roomUnsub = null; }
+    if (chatUnsub) { chatUnsub(); chatUnsub = null; }
+    if (clockInterval) { clearInterval(clockInterval); clockInterval = null; }
+}
+
+window.leaveOnlineRoom = function() {
+    cleanupOnlineListeners();
+    currentRoomId = null;
+    currentRoomData = null;
+    gameMode = 'bots';
+    document.getElementById('onlineRoomBanner').classList.add('hidden');
+    document.getElementById('onlineRoomBanner').classList.remove('flex');
+    document.getElementById('drawOfferBanner').classList.add('hidden');
+    document.getElementById('botInfoCard').classList.remove('hidden');
+    document.getElementById('undoBtn').classList.remove('hidden');
+    document.getElementById('offerDrawBtn').classList.add('hidden');
+    document.getElementById('offerDrawBtn').classList.remove('flex');
+    document.getElementById('tabChatBtn').classList.add('hidden');
+    switchSidebarTab('moves');
+    updateClockUI();
+    openLobbyModal();
+};
+
+function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, s => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[s]));
+}
+
+// ============================================================
+// 8. UI STATE & INTERACTION
+// ============================================================
 function initUI() {
+    document.getElementById('playerNameInput').value = guestFallbackName;
     renderBotModalList();
     updateBotCardUI();
     renderBoard();
     updatePlayerBars();
     updateEvalBar();
+    initFirebase();
 }
 
+window.switchLobbyTab = function(tab) {
+    const isBots = tab === 'bots';
+    document.getElementById('modeTabBots').className = `py-2 rounded-lg text-xs sm:text-sm font-bold transition ${isBots ? 'bg-[#81b64c] text-white' : 'text-gray-400 hover:text-white'}`;
+    document.getElementById('modeTabOnline').className = `py-2 rounded-lg text-xs sm:text-sm font-bold transition ${!isBots ? 'bg-[#81b64c] text-white' : 'text-gray-400 hover:text-white'}`;
+    document.getElementById('lobbyBotsView').classList.toggle('hidden', !isBots);
+    document.getElementById('lobbyBotsView').classList.toggle('flex', isBots);
+    document.getElementById('lobbyOnlineView').classList.toggle('hidden', isBots);
+    document.getElementById('lobbyOnlineView').classList.toggle('flex', !isBots);
+};
+
+window.switchSidebarTab = function(tab) {
+    activeSidebarTab = tab;
+    const isMoves = tab === 'moves';
+    document.getElementById('tabMovesBtn').className = `px-3 py-1 rounded-md text-xs font-bold transition ${isMoves ? 'bg-[#383632] text-white' : 'text-gray-400 hover:text-white'}`;
+    document.getElementById('tabChatBtn').className = `px-3 py-1 rounded-md text-xs font-bold transition relative ${!isMoves ? 'bg-[#383632] text-white' : 'text-gray-400 hover:text-white'} ${gameMode === 'online' ? '' : 'hidden'}`;
+    document.getElementById('moveHistoryList').classList.toggle('hidden', !isMoves);
+    document.getElementById('chatPanel').classList.toggle('hidden', isMoves);
+    document.getElementById('chatPanel').classList.toggle('flex', !isMoves);
+    if (!isMoves) document.getElementById('chatUnreadDot').classList.add('hidden');
+};
+
 function renderBotModalList() {
-    const container = document.getElementById('botListContainer');
-    container.innerHTML = BOTS.map(bot => {
-        const isSelected = bot.id === selectedBot.id;
+    document.getElementById('botListContainer').innerHTML = BOTS.map(bot => {
+        const active = bot.id === selectedBot.id;
         return `
-            <button onclick="selectBot('${bot.id}')" class="w-full text-left p-3 rounded-xl border transition flex items-center gap-3.5 ${isSelected ? 'bg-[#81b64c]/15 border-[#81b64c]' : 'bg-[#2c2b29] border-[#3d3a35] hover:bg-[#34322e]'}">
+            <button onclick="selectBot('${bot.id}')" class="w-full text-left p-3 rounded-xl border transition flex items-center gap-3.5 ${active ? 'bg-[#81b64c]/15 border-[#81b64c]' : 'bg-[#2c2b29] border-[#3d3a35] hover:bg-[#34322e]'}">
                 <div class="w-12 h-12 rounded-xl bg-[#21201d] border border-[#3d3a35] flex items-center justify-center text-2xl flex-shrink-0">${bot.avatar}</div>
                 <div class="flex-1 min-w-0">
                     <div class="flex items-center gap-2">
@@ -1096,42 +1577,56 @@ function renderBotModalList() {
                     </div>
                     <p class="text-xs text-gray-400 mt-0.5 line-clamp-1">${bot.desc}</p>
                 </div>
-                <div class="w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${isSelected ? 'border-[#81b64c] bg-[#81b64c]' : 'border-gray-500'}">
-                    ${isSelected ? '<svg class="w-3 h-3 text-white" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
+                <div class="w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${active ? 'border-[#81b64c] bg-[#81b64c]' : 'border-gray-500'}">
+                    ${active ? '<svg class="w-3 h-3 text-white" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
                 </div>
-            </button>
-        `;
+            </button>`;
     }).join('');
 }
 
-function selectBot(id) {
+window.selectBot = function(id) {
     selectedBot = BOTS.find(b => b.id === id) || BOTS[0];
     renderBotModalList();
-}
+};
 
-function selectColorPref(pref) {
+window.selectColorPref = function(pref) {
     colorPref = pref;
     document.querySelectorAll('.color-pref-btn').forEach(btn => {
         const active = btn.dataset.color === pref;
         btn.className = `color-pref-btn px-3 py-1.5 rounded-lg text-xs font-bold border transition ${active ? 'border-[#81b64c] bg-[#81b64c]/20 text-white' : 'border-[#3d3a35] bg-[#2c2b29] text-gray-300'}`;
     });
-}
+};
 
-function openBotModal() {
+window.openLobbyModal = function() {
     renderBotModalList();
-    document.getElementById('botModal').classList.remove('hidden');
-}
+    document.getElementById('lobbyModal').classList.remove('hidden');
+};
 
-function closeBotModal() {
-    document.getElementById('botModal').classList.add('hidden');
-}
+window.closeLobbyModal = function() {
+    document.getElementById('lobbyModal').classList.add('hidden');
+};
 
-function closeGameOverModal() {
+window.closeGameOverModal = function() {
     document.getElementById('gameOverModal').classList.add('hidden');
-}
+};
 
-function startNewGame() {
-    closeBotModal();
+window.startBotGame = function() {
+    cleanupOnlineListeners();
+    currentRoomId = null;
+    currentRoomData = null;
+    gameMode = 'bots';
+
+    document.getElementById('onlineRoomBanner').classList.add('hidden');
+    document.getElementById('onlineRoomBanner').classList.remove('flex');
+    document.getElementById('drawOfferBanner').classList.add('hidden');
+    document.getElementById('botInfoCard').classList.remove('hidden');
+    document.getElementById('undoBtn').classList.remove('hidden');
+    document.getElementById('offerDrawBtn').classList.add('hidden');
+    document.getElementById('offerDrawBtn').classList.remove('flex');
+    document.getElementById('tabChatBtn').classList.add('hidden');
+    switchSidebarTab('moves');
+
+    closeLobbyModal();
     closeGameOverModal();
     engine.reset();
     selectedSquare = null;
@@ -1141,8 +1636,7 @@ function startNewGame() {
     isBotThinking = false;
     pendingPromotion = null;
 
-    if (colorPref === 'random') playerColor = Math.random() < 0.5 ? 'w' : 'b';
-    else playerColor = colorPref;
+    playerColor = colorPref === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : colorPref;
     boardFlipped = playerColor === 'b';
 
     updateBotCardUI();
@@ -1151,16 +1645,32 @@ function startNewGame() {
     renderMoveHistory();
     updatePlayerBars();
     updateEvalBar();
+    updateClockUI();
 
-    if (playerColor === 'b') {
-        triggerBotMove();
-    }
-}
+    if (playerColor === 'b') triggerBotMove();
+};
 
-function rematchGame() {
+window.rematchGame = async function() {
     closeGameOverModal();
-    startNewGame();
-}
+    if (gameMode === 'online' && currentRoomId && currentRoomData) {
+        engine.reset();
+        await updateDoc(roomDocRef(currentRoomId), {
+            status: 'playing',
+            fen: engine.toFEN(),
+            turn: 'w',
+            sanHistory: [],
+            lastMove: null,
+            whiteTime: currentRoomData.timeControl > 0 ? currentRoomData.timeControl : null,
+            blackTime: currentRoomData.timeControl > 0 ? currentRoomData.timeControl : null,
+            lastMoveAt: Date.now(),
+            winner: null,
+            reason: null,
+            drawOfferBy: null
+        });
+    } else {
+        window.startBotGame();
+    }
+};
 
 function updateBotCardUI() {
     document.getElementById('cardBotAvatar').textContent = selectedBot.avatar;
@@ -1169,81 +1679,54 @@ function updateBotCardUI() {
     document.getElementById('cardBotDesc').textContent = selectedBot.desc;
 }
 
-function setTheme(theme) {
+window.setTheme = function(theme) {
     const wrapper = document.getElementById('boardThemeWrapper');
     wrapper.classList.remove('theme-green', 'theme-wood', 'theme-slate');
     wrapper.classList.add('theme-' + theme);
     document.querySelectorAll('.theme-btn').forEach(btn => {
-        if (btn.dataset.theme === theme) {
-            btn.className = 'theme-btn px-2 py-1 rounded text-xs font-semibold transition bg-[#769656] text-white';
-        } else {
-            btn.className = 'theme-btn px-2 py-1 rounded text-xs font-semibold transition text-gray-300 hover:text-white';
-        }
+        btn.className = btn.dataset.theme === theme
+            ? 'theme-btn px-2 py-1 rounded text-xs font-semibold transition bg-[#769656] text-white'
+            : 'theme-btn px-2 py-1 rounded text-xs font-semibold transition text-gray-300 hover:text-white';
     });
-}
+};
 
-function toggleEvalBar() {
+window.toggleEvalBar = function() {
     const checked = document.getElementById('evalToggle').checked;
     document.getElementById('evalBarContainer').classList.toggle('sm:block', checked);
     document.getElementById('evalBarContainer').classList.toggle('hidden', !checked);
-}
+};
 
-function flipBoard() {
+window.flipBoard = function() {
     boardFlipped = !boardFlipped;
     renderBoard();
     updatePlayerBars();
-}
+    updateClockUI();
+};
 
 function renderBoard() {
     const boardEl = document.getElementById('chessBoard');
     boardEl.innerHTML = '';
-
-    const kingInCheckColor = engine.isInCheck(engine.turn) ? engine.turn : null;
-    const checkKingPos = kingInCheckColor ? engine.findKing(kingInCheckColor) : null;
+    const checkKingPos = engine.isInCheck(engine.turn) ? engine.findKing(engine.turn) : null;
     const files = 'abcdefgh';
 
     for (let vr = 0; vr < 8; vr++) {
         for (let vc = 0; vc < 8; vc++) {
             const r = boardFlipped ? 7 - vr : vr;
             const c = boardFlipped ? 7 - vc : vc;
-            const isLight = (r + c) % 2 === 0;
-
             const sq = document.createElement('div');
-            sq.className = `square ${isLight ? 'sq-light' : 'sq-dark'}`;
-            sq.dataset.r = r;
-            sq.dataset.c = c;
+            sq.className = `square ${(r + c) % 2 === 0 ? 'sq-light' : 'sq-dark'}`;
+            sq.dataset.r = r; sq.dataset.c = c;
 
-            if (lastMove && ((lastMove.fromR === r && lastMove.fromC === c) || (lastMove.toR === r && lastMove.toC === c))) {
-                sq.classList.add('sq-last-move');
-            }
-            if (selectedSquare && selectedSquare.r === r && selectedSquare.c === c) {
-                sq.classList.add('sq-selected');
-            }
-            if (checkKingPos && checkKingPos.r === r && checkKingPos.c === c) {
-                sq.classList.add('sq-check');
-            }
+            if (lastMove && ((lastMove.fromR === r && lastMove.fromC === c) || (lastMove.toR === r && lastMove.toC === c))) sq.classList.add('sq-last-move');
+            if (selectedSquare && selectedSquare.r === r && selectedSquare.c === c) sq.classList.add('sq-selected');
+            if (checkKingPos && checkKingPos.r === r && checkKingPos.c === c) sq.classList.add('sq-check');
 
-            // Coordinates
-            if (vc === 0) {
-                const rankLabel = document.createElement('span');
-                rankLabel.className = 'coord-rank';
-                rankLabel.textContent = 8 - r;
-                sq.appendChild(rankLabel);
-            }
-            if (vr === 7) {
-                const fileLabel = document.createElement('span');
-                fileLabel.className = 'coord-file';
-                fileLabel.textContent = files[c];
-                sq.appendChild(fileLabel);
-            }
+            if (vc === 0) { const lbl = document.createElement('span'); lbl.className = 'coord-rank'; lbl.textContent = 8 - r; sq.appendChild(lbl); }
+            if (vr === 7) { const lbl = document.createElement('span'); lbl.className = 'coord-file'; lbl.textContent = files[c]; sq.appendChild(lbl); }
 
-            // Piece SVG
             const piece = engine.board[r][c];
-            if (piece) {
-                sq.insertAdjacentHTML('beforeend', PIECE_SVGS[piece]);
-            }
+            if (piece) sq.insertAdjacentHTML('beforeend', PIECE_SVGS[piece]);
 
-            // Valid move hints
             const moveHint = validMovesForSelected.find(m => m.toR === r && m.toC === c);
             if (moveHint) {
                 const hint = document.createElement('div');
@@ -1251,7 +1734,6 @@ function renderBoard() {
                 sq.appendChild(hint);
             }
 
-            // Pointer Events for both Click & Drag
             sq.addEventListener('pointerdown', onSquarePointerDown);
             boardEl.appendChild(sq);
         }
@@ -1260,45 +1742,35 @@ function renderBoard() {
 
 function onSquarePointerDown(e) {
     if (gameOver || isBotThinking || engine.turn !== playerColor) return;
+    if (gameMode === 'online' && (!currentRoomData || currentRoomData.status !== 'playing')) return;
     getAudioCtx();
 
     const r = parseInt(e.currentTarget.dataset.r, 10);
     const c = parseInt(e.currentTarget.dataset.c, 10);
     const piece = engine.board[r][c];
 
-    // If clicking a valid destination for already selected piece
     if (selectedSquare) {
-        const moveMatches = validMovesForSelected.filter(m => m.toR === r && m.toC === c);
-        if (moveMatches.length > 0) {
-            attemptPlayerMove(moveMatches);
-            return;
-        }
+        const matches = validMovesForSelected.filter(m => m.toR === r && m.toC === c);
+        if (matches.length > 0) { attemptPlayerMove(matches); return; }
     }
 
-    // Select own piece & begin potential drag
     if (piece && piece[0] === playerColor) {
         selectedSquare = { r, c };
         validMovesForSelected = engine.getLegalMoves().filter(m => m.fromR === r && m.fromC === c);
         renderBoard();
 
-        // Prepare drag ghost
         const rect = e.currentTarget.getBoundingClientRect();
         const ghost = document.createElement('div');
         ghost.className = 'drag-ghost';
-        ghost.style.width = rect.width + 'px';
-        ghost.style.height = rect.height + 'px';
-        ghost.style.left = e.clientX + 'px';
-        ghost.style.top = e.clientY + 'px';
+        ghost.style.width = rect.width + 'px'; ghost.style.height = rect.height + 'px';
+        ghost.style.left = e.clientX + 'px'; ghost.style.top = e.clientY + 'px';
         ghost.innerHTML = PIECE_SVGS[piece];
         document.body.appendChild(ghost);
-
         dragState = { fromR: r, fromC: c, ghost, startX: e.clientX, startY: e.clientY, moved: false };
         window.addEventListener('pointermove', onPointerMove);
         window.addEventListener('pointerup', onPointerUp);
     } else {
-        selectedSquare = null;
-        validMovesForSelected = [];
-        renderBoard();
+        selectedSquare = null; validMovesForSelected = []; renderBoard();
     }
 }
 
@@ -1306,62 +1778,47 @@ function onPointerMove(e) {
     if (!dragState) return;
     dragState.ghost.style.left = e.clientX + 'px';
     dragState.ghost.style.top = e.clientY + 'px';
-    if (Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY) > 6) {
-        dragState.moved = true;
-    }
+    if (Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY) > 6) dragState.moved = true;
 }
 
 function onPointerUp(e) {
     if (!dragState) return;
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerup', onPointerUp);
-
     const { ghost, moved } = dragState;
-    ghost.remove();
-    dragState = null;
-
-    if (!moved) return; // Treat as click
-
-    const el = document.elementFromPoint(e.clientX, e.clientY);
-    const sqEl = el ? el.closest('.square') : null;
+    ghost.remove(); dragState = null;
+    if (!moved) return;
+    const sqEl = document.elementFromPoint(e.clientX, e.clientY)?.closest('.square');
     if (sqEl) {
-        const toR = parseInt(sqEl.dataset.r, 10);
-        const toC = parseInt(sqEl.dataset.c, 10);
+        const toR = parseInt(sqEl.dataset.r, 10), toC = parseInt(sqEl.dataset.c, 10);
         const matches = validMovesForSelected.filter(m => m.toR === toR && m.toC === toC);
-        if (matches.length > 0) {
-            attemptPlayerMove(matches);
-        }
+        if (matches.length > 0) attemptPlayerMove(matches);
     }
 }
 
 function attemptPlayerMove(matches) {
     if (matches[0].promotion) {
         pendingPromotion = matches;
-        showPromotionModal(playerColor);
+        const choices = document.getElementById('promotionChoices');
+        choices.innerHTML = ['Q', 'R', 'B', 'N'].map(type => `
+            <button onclick="completePromotion('${type}')" class="w-16 h-16 rounded-xl bg-[#2c2b29] hover:bg-[#3f3d38] border border-[#4a4741] flex items-center justify-center p-1 transition hover:scale-105">
+                ${PIECE_SVGS[playerColor + type]}
+            </button>`).join('');
+        document.getElementById('promotionModal').classList.remove('hidden');
+        document.getElementById('promotionModal').classList.add('flex');
         return;
     }
     executeMove(matches[0]);
 }
 
-function showPromotionModal(color) {
-    const choices = document.getElementById('promotionChoices');
-    choices.innerHTML = ['Q', 'R', 'B', 'N'].map(type => `
-        <button onclick="completePromotion('${type}')" class="w-16 h-16 rounded-xl bg-[#2c2b29] hover:bg-[#3f3d38] border border-[#4a4741] flex items-center justify-center p-1 transition hover:scale-105">
-            ${PIECE_SVGS[color + type]}
-        </button>
-    `).join('');
-    document.getElementById('promotionModal').classList.remove('hidden');
-    document.getElementById('promotionModal').classList.add('flex');
-}
-
-function completePromotion(type) {
+window.completePromotion = function(type) {
     document.getElementById('promotionModal').classList.add('hidden');
     document.getElementById('promotionModal').classList.remove('flex');
     if (!pendingPromotion) return;
     const chosen = pendingPromotion.find(m => m.promotion === type) || pendingPromotion[0];
     pendingPromotion = null;
     executeMove(chosen);
-}
+};
 
 function executeMove(move) {
     const { inCheck } = engine.makeMoveWithSAN(move);
@@ -1379,61 +1836,50 @@ function executeMove(move) {
     updatePlayerBars();
     updateEvalBar();
 
-    const status = engine.getGameStatus();
-    if (status.over) {
-        handleGameOver(status);
+    if (gameMode === 'online') {
+        pushOnlineMove(move);
         return;
     }
 
-    if (engine.turn !== playerColor) {
-        triggerBotMove();
-    }
+    const status = engine.getGameStatus();
+    if (status.over) { handleGameOver(status); return; }
+    if (engine.turn !== playerColor) triggerBotMove();
 }
 
 function triggerBotMove() {
     isBotThinking = true;
     updatePlayerBars();
-
     const delay = selectedBot.depth === 0 ? 350 : 450 + Math.random() * 450;
     setTimeout(() => {
-        if (gameOver) { isBotThinking = false; return; }
+        if (gameOver || gameMode !== 'bots') { isBotThinking = false; return; }
         const move = chooseBotMove(engine, selectedBot);
         isBotThinking = false;
-        if (move) executeMove(move);
-        else updatePlayerBars();
+        if (move) executeMove(move); else updatePlayerBars();
     }, delay);
 }
 
-function undoMove() {
-    if (isBotThinking || engine.history.length === 0) return;
-    gameOver = false;
-    closeGameOverModal();
-
-    // Undo bot move + player move if possible
+window.undoMove = function() {
+    if (gameMode !== 'bots' || isBotThinking || engine.history.length === 0) return;
+    gameOver = false; closeGameOverModal();
     if (engine.turn === playerColor && engine.history.length >= 2) {
         engine.undoMoveRaw(); engine.sanHistory.pop();
         engine.undoMoveRaw(); engine.sanHistory.pop();
     } else {
         engine.undoMoveRaw(); engine.sanHistory.pop();
     }
+    lastMove = engine.history[engine.history.length - 1]?.move || null;
+    selectedSquare = null; validMovesForSelected = [];
+    renderBoard(); renderMoveHistory(); updatePlayerBars(); updateEvalBar();
+};
 
-    const lastState = engine.history[engine.history.length - 1];
-    lastMove = lastState ? lastState.move : null;
-    selectedSquare = null;
-    validMovesForSelected = [];
-
-    renderBoard();
-    renderMoveHistory();
-    updatePlayerBars();
-    updateEvalBar();
-}
-
-function resignGame() {
+window.resignGame = function() {
     if (gameOver) return;
-    handleGameOver({ over: true, winner: playerColor === 'w' ? 'b' : 'w', reason: 'Resignation' });
-}
+    const opp = playerColor === 'w' ? 'b' : 'w';
+    if (gameMode === 'online') finishOnlineGame(opp, 'Resignation');
+    else handleGameOver({ over: true, winner: opp, reason: 'Resignation' });
+};
 
-function handleGameOver(status) {
+function handleGameOver(status, fromOnline = false) {
     gameOver = true;
     isBotThinking = false;
     playSound('gameover');
@@ -1444,22 +1890,16 @@ function handleGameOver(status) {
     const reason = document.getElementById('gameOverReason');
 
     if (status.winner === 'draw') {
-        icon.textContent = '🤝';
-        title.textContent = 'Draw!';
-        reason.textContent = status.reason;
-        document.getElementById('botMessage').textContent = "A hard-fought draw! Well played.";
+        icon.textContent = '🤝'; title.textContent = 'Draw!'; reason.textContent = status.reason;
+        if (!fromOnline) document.getElementById('botMessage').textContent = "A hard-fought draw! Well played.";
     } else if (status.winner === playerColor) {
-        icon.textContent = '🏆';
-        title.textContent = 'You Won!';
-        reason.textContent = `${status.reason} vs ${selectedBot.name}`;
-        document.getElementById('botMessage').textContent = selectedBot.loseMsg;
+        icon.textContent = '🏆'; title.textContent = 'You Won!';
+        reason.textContent = fromOnline ? status.reason : `${status.reason} vs ${selectedBot.name}`;
+        if (!fromOnline) document.getElementById('botMessage').textContent = selectedBot.loseMsg;
     } else {
-        icon.textContent = '😔';
-        title.textContent = 'You Lost';
-        reason.textContent = `${status.reason}`;
-        document.getElementById('botMessage').textContent = selectedBot.winMsg;
+        icon.textContent = '😔'; title.textContent = 'You Lost'; reason.textContent = status.reason;
+        if (!fromOnline) document.getElementById('botMessage').textContent = selectedBot.winMsg;
     }
-
     document.getElementById('gameOverModal').classList.remove('hidden');
     document.getElementById('gameOverModal').classList.add('flex');
 }
@@ -1470,19 +1910,15 @@ function renderMoveHistory() {
         list.innerHTML = `<div class="text-center text-gray-500 text-xs py-10 italic">No moves yet. Make your first move!</div>`;
         return;
     }
-
     let html = '';
     for (let i = 0; i < engine.sanHistory.length; i += 2) {
         const moveNum = Math.floor(i / 2) + 1;
-        const wMove = engine.sanHistory[i] || '';
-        const bMove = engine.sanHistory[i + 1] || '';
         html += `
             <div class="grid grid-cols-12 items-center px-2 py-1 rounded ${moveNum % 2 === 0 ? 'bg-[#282723]' : ''}">
                 <span class="col-span-2 text-xs text-gray-500 font-semibold">${moveNum}.</span>
-                <span class="col-span-5 text-xs font-bold text-gray-100">${wMove}</span>
-                <span class="col-span-5 text-xs font-bold text-gray-300">${bMove}</span>
-            </div>
-        `;
+                <span class="col-span-5 text-xs font-bold text-gray-100">${engine.sanHistory[i] || ''}</span>
+                <span class="col-span-5 text-xs font-bold text-gray-300">${engine.sanHistory[i + 1] || ''}</span>
+            </div>`;
     }
     list.innerHTML = html;
     list.scrollTop = list.scrollHeight;
@@ -1490,41 +1926,61 @@ function renderMoveHistory() {
 
 function updatePlayerBars() {
     const { capturedByWhite, capturedByBlack, adv } = engine.getCapturedPieces();
-    const topIsBot = (!boardFlipped && playerColor === 'w') || (boardFlipped && playerColor === 'b');
+    const topColor = boardFlipped ? 'w' : 'b';
+    const botColor = boardFlipped ? 'b' : 'w';
 
-    const topData = topIsBot
-        ? { name: selectedBot.name, rating: selectedBot.rating, avatar: selectedBot.avatar, isBot: true, color: playerColor === 'w' ? 'b' : 'w' }
-        : { name: 'You', rating: 'Player', avatar: '🧑', isBot: false, color: playerColor };
-    const botData = topIsBot
-        ? { name: 'You', rating: 'Player', avatar: '🧑', isBot: false, color: playerColor }
-        : { name: selectedBot.name, rating: selectedBot.rating, avatar: selectedBot.avatar, isBot: true, color: playerColor === 'w' ? 'b' : 'w' };
+    let topData, botData;
+    if (gameMode === 'online' && currentRoomData) {
+        const wName = currentRoomData.whiteName || 'Waiting...';
+        const bName = currentRoomData.blackName || 'Waiting...';
+        topData = topColor === 'w'
+            ? { name: wName, rating: 'White', avatar: '♔', color: 'w' }
+            : { name: bName, rating: 'Black', avatar: '♚', color: 'b' };
+        botData = botColor === 'w'
+            ? { name: wName, rating: 'White', avatar: '♔', color: 'w' }
+            : { name: bName, rating: 'Black', avatar: '♚', color: 'b' };
+        document.getElementById('topPresenceDot').classList.toggle('hidden', currentRoomData.status !== 'playing');
+    } else {
+        document.getElementById('topPresenceDot').classList.add('hidden');
+        const topIsBot = topColor !== playerColor;
+        topData = topIsBot
+            ? { name: selectedBot.name, rating: selectedBot.rating, avatar: selectedBot.avatar, color: topColor }
+            : { name: 'You', rating: 'Player', avatar: '🧑', color: topColor };
+        botData = topIsBot
+            ? { name: 'You', rating: 'Player', avatar: '🧑', color: botColor }
+            : { name: selectedBot.name, rating: selectedBot.rating, avatar: selectedBot.avatar, color: botColor };
+    }
 
     document.getElementById('topAvatar').textContent = topData.avatar;
     document.getElementById('topName').textContent = topData.name;
     document.getElementById('topRating').textContent = topData.rating;
     document.getElementById('topCaptured').innerHTML = (topData.color === 'w' ? capturedByWhite : capturedByBlack).map(p => `<span>${PIECE_UNICODE[p]}</span>`).join('');
-    const topAdv = topData.color === 'w' ? adv : -adv;
-    document.getElementById('topAdvantage').textContent = topAdv > 0 ? `+${topAdv}` : '';
+    const tAdv = topData.color === 'w' ? adv : -adv;
+    document.getElementById('topAdvantage').textContent = tAdv > 0 ? `+${tAdv}` : '';
 
     document.getElementById('bottomAvatar').textContent = botData.avatar;
     document.getElementById('bottomName').textContent = botData.name;
     document.getElementById('bottomRating').textContent = botData.rating;
     document.getElementById('bottomCaptured').innerHTML = (botData.color === 'w' ? capturedByWhite : capturedByBlack).map(p => `<span>${PIECE_UNICODE[p]}</span>`).join('');
-    const botAdv = botData.color === 'w' ? adv : -adv;
-    document.getElementById('bottomAdvantage').textContent = botAdv > 0 ? `+${botAdv}` : '';
+    const bAdv = botData.color === 'w' ? adv : -adv;
+    document.getElementById('bottomAdvantage').textContent = bAdv > 0 ? `+${bAdv}` : '';
 
     const thinkingEl = document.getElementById('topStatus');
-    thinkingEl.classList.toggle('hidden', !(isBotThinking));
+    thinkingEl.classList.toggle('hidden', !isBotThinking);
     thinkingEl.classList.toggle('flex', isBotThinking);
 
     const turnBadge = document.getElementById('turnBadge');
     if (gameOver) {
         turnBadge.textContent = 'Game Over';
+        turnBadge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-[#2c2b29] text-gray-400 border border-[#3d3a35]';
+    } else if (gameMode === 'online' && currentRoomData?.status === 'waiting') {
+        turnBadge.textContent = 'Waiting...';
+        turnBadge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-amber-900/30 text-amber-300 border border-amber-700/50';
     } else if (engine.turn === playerColor) {
         turnBadge.textContent = 'Your Turn';
         turnBadge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-[#81b64c]/20 text-[#81b64c] border border-[#81b64c]/40';
     } else {
-        turnBadge.textContent = `${selectedBot.name}'s Turn`;
+        turnBadge.textContent = "Opponent's Turn";
         turnBadge.className = 'text-xs font-bold px-2.5 py-1 rounded-full bg-[#2c2b29] text-gray-300 border border-[#3d3a35]';
     }
 }
@@ -1534,17 +1990,12 @@ function updateEvalBar() {
     const clamped = Math.max(-10, Math.min(10, raw));
     const pct = 50 + (clamped / 10) * 45;
     document.getElementById('evalBarFill').style.height = pct + '%';
-
     const label = document.getElementById('evalScoreText');
     label.textContent = (raw > 0 ? '+' : '') + raw.toFixed(1);
-    if (pct > 55) {
-        label.style.bottom = '4px'; label.style.top = 'auto'; label.style.color = '#1f2937';
-    } else {
-        label.style.top = '4px'; label.style.bottom = 'auto'; label.style.color = '#f3f4f6';
-    }
+    if (pct > 55) { label.style.bottom = '4px'; label.style.top = 'auto'; label.style.color = '#1f2937'; }
+    else { label.style.top = '4px'; label.style.bottom = 'auto'; label.style.color = '#f3f4f6'; }
 }
 
-// Start App
 window.onload = initUI;
 </script>
 </body>
